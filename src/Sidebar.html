@@ -540,9 +540,9 @@
 
         <!-- Navigation Tabs -->
         <div class="tabs">
-            <button class="tab active" onclick="switchTab('generate')">Generate</button>
-            <button class="tab" onclick="switchTab('schedule')">Schedule</button>
-            <button class="tab" onclick="switchTab('analytics')">Analytics</button>
+            <button class="tab active" data-tab="generate" onclick="switchTab('generate')">Generate</button>
+            <button class="tab" data-tab="schedule" onclick="switchTab('schedule')">Schedule</button>
+            <button class="tab" data-tab="analytics" onclick="switchTab('analytics')">Analytics</button>
         </div>
 
         <!-- Generate Tab Content -->
@@ -616,7 +616,7 @@
 
                     <div class="checkbox-group">
                         <input type="checkbox" id="saveToFolder" checked>
-                        <label for="saveToFolder">Organize reports in a folder</label>
+                        <label for="saveToFolder">Save the reports in the Reportify folder</label>
                     </div>
 
                     <div class="checkbox-group">
@@ -687,7 +687,7 @@ Best regards</textarea>
                         • Select your data range and template first<br>
                         • Test with a small batch size initially<br>
                         • Use placeholders in templates like {{column_name}}<br>
-                        • Generated reports are saved to your Google Drive
+                        • Reports are saved to your Google Drive; choose the folder name in Settings
                     </div>
                 </div>
             </div>
@@ -770,6 +770,11 @@ Best regards</textarea>
                     <div class="form-group">
                         <label for="scheduleBatchSize">Reports per run (maximum)</label>
                         <input type="number" id="scheduleBatchSize" min="1" max="50" step="1" value="25">
+                    </div>
+
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="scheduleFolder" checked>
+                        <label for="scheduleFolder">Save the reports in the Reportify folder</label>
                     </div>
 
                     <div class="checkbox-group">
@@ -856,7 +861,7 @@ Best regards</textarea>
                         </div>
                         <div class="stat-card">
                             <div class="stat-number" id="avgReports">0</div>
-                            <div class="stat-label">Avg per Session</div>
+                            <div class="stat-label">Avg per Run</div>
                         </div>
                         <div class="stat-card">
                             <div class="stat-number" id="mostUsed">-</div>
@@ -908,6 +913,25 @@ Best regards</textarea>
             loadTemplates();
             setupEventListeners();
             refreshAnalytics();
+            loadDefaultBatchSize();
+        }
+
+        // The batch size starts at the default saved in Settings.
+        function loadDefaultBatchSize() {
+            google.script.run
+                .withSuccessHandler(function(settings) {
+                    const select = document.getElementById('batchSize');
+                    const value = String((settings && settings.defaultBatchSize) || 25);
+                    if (!Array.prototype.some.call(select.options, function(option) { return option.value === value; })) {
+                        const option = document.createElement('option');
+                        option.value = value;
+                        option.textContent = value + ' reports';
+                        select.appendChild(option);
+                    }
+                    select.value = value;
+                })
+                .withFailureHandler(function(error) { console.error('Could not read the settings:', error); })
+                .getUserSettings();
         }
 
         function setupEventListeners() {
@@ -933,9 +957,8 @@ Best regards</textarea>
         function switchTab(tabName) {
             // Update tab buttons
             document.querySelectorAll('.tab').forEach(tab => {
-                tab.classList.remove('active');
+                tab.classList.toggle('active', tab.getAttribute('data-tab') === tabName);
             });
-            event.target.classList.add('active');
 
             // Update tab content
             document.querySelectorAll('.tab-content').forEach(content => {
@@ -968,7 +991,7 @@ Best regards</textarea>
                 })
                 .withFailureHandler(function(error) {
                     console.error('Error loading data:', error);
-                    showAlert('Error loading sheet data', 'error');
+                    showAlert('Error loading sheet data: ' + error.message, 'error');
                 })
                 .getSheetData();
         }
@@ -995,7 +1018,7 @@ Best regards</textarea>
                 })
                 .withFailureHandler(function(error) {
                     console.error('Error loading range data:', error);
-                    showAlert('Error loading range data', 'error');
+                    showAlert('Error loading range data: ' + error.message, 'error');
                 })
                 .getSheetData(rangeValue);
         }
@@ -1008,7 +1031,7 @@ Best regards</textarea>
                 })
                 .withFailureHandler(function(error) {
                     console.error('Error loading templates:', error);
-                    showAlert('Error loading templates', 'error');
+                    showAlert('Error loading templates: ' + error.message, 'error');
                 })
                 .getAllTemplates();
         }
@@ -1077,7 +1100,7 @@ Best regards</textarea>
             const dataInfoEl = document.getElementById('dataInfo');
             document.getElementById('sheetName').textContent = data.rangeInfo.sheet;
             document.getElementById('rangeDisplay').textContent = data.rangeInfo.range;
-            document.getElementById('rowCount').textContent = data.rangeInfo.numRows - 1;
+            document.getElementById('rowCount').textContent = data.rowCount;
             document.getElementById('colCount').textContent = data.rangeInfo.numCols;
             document.getElementById('headersDisplay').textContent = data.headers.join(', ');
             
@@ -1121,7 +1144,7 @@ Best regards</textarea>
                 })
                 .withFailureHandler(function(error) {
                     console.error('Error extracting placeholders:', error);
-                    showAlert('Error validating template', 'error');
+                    showAlert('Error validating template: ' + error.message, 'error');
                 })
                 .extractPlaceholders(selectedTemplate.sourceId, selectedTemplate.type);
         }
@@ -1136,21 +1159,20 @@ Best regards</textarea>
                 }
             });
             
+            const infoText = placeholders.length > 0
+                ? `The template has ${placeholders.length} placeholder(s): ${placeholders.join(', ')}.`
+                : 'No {{placeholders}} were found in the template, so every report would be an unchanged copy of it.';
+
             if (missingPlaceholders.length > 0) {
                 showAlert(
-                    `Warning: These placeholders don't match your data columns: ${missingPlaceholders.join(', ')}`,
+                    `Warning: these placeholders don't match any data column and will stay as written: ${missingPlaceholders.join(', ')}. ${infoText}`,
                     'warning'
                 );
+            } else if (placeholders.length === 0) {
+                showAlert(infoText, 'warning');
             } else {
-                showAlert('Configuration looks good! Ready to generate reports.', 'success');
+                showAlert('Configuration looks good. ' + infoText, 'success');
             }
-            
-            // Show placeholder info
-            const infoText = placeholders.length > 0 
-                ? `Found ${placeholders.length} placeholders: ${placeholders.join(', ')}`
-                : 'No placeholders found in template';
-            
-            console.log('Placeholder validation:', infoText);
         }
 
         function generateReports() {
@@ -1159,11 +1181,23 @@ Best regards</textarea>
                 return;
             }
 
+            if (currentData.rowCount === 0) {
+                showAlert('The data has no rows below the header row, so there is nothing to report on.', 'error');
+                return;
+            }
+
+            const batchSize = parseInt(document.getElementById('batchSize').value);
+            if (document.getElementById('emailReports').checked) {
+                const willSend = Math.min(currentData.rowCount, batchSize);
+                if (!confirm('Generate up to ' + willSend + ' report(s) and email each one as a PDF to the address in its own row? Emails cannot be recalled.')) {
+                    return;
+                }
+            }
+
             generationInProgress = true;
             document.getElementById('generateBtn').disabled = true;
             document.getElementById('progressSection').style.display = 'block';
-            
-            const batchSize = parseInt(document.getElementById('batchSize').value);
+
             const dataRange = document.getElementById('dataRange').value.trim() || null;
             
             const options = {
@@ -1194,11 +1228,13 @@ Best regards</textarea>
                             ? `Generated ${result.reportsGenerated}, ${failed} failed`
                             : 'Reports generated successfully!');
                         displayGenerationResults(result);
+                        const notes = generationNotes(result);
+                        const email = emailSummaryText(result.emailSummary);
                         showAlert(
                             `Generated ${result.reportsGenerated} report(s)` +
-                            (failed ? `, ${failed} failed — see the list below.` : '.'),
-                            failed ? 'warning' : 'success');
-                        reportEmailSummary(result.emailSummary);
+                            (failed ? `, ${failed} failed — see the list below.` : '.') + notes +
+                            (email.text ? ' ' + email.text : ''),
+                            (failed || notes || email.problems) ? 'warning' : 'success');
 
                         // Refresh analytics
                         setTimeout(refreshAnalytics, 1000);
@@ -1212,15 +1248,26 @@ Best regards</textarea>
                     document.getElementById('generateBtn').disabled = false;
                     updateProgress(0, 'Generation failed');
                     console.error('Error generating reports:', error);
-                    showAlert('Error generating reports', 'error');
+                    showAlert('Error generating reports: ' + error.message, 'error');
                 })
                 .generateReports(selectedTemplate.id, dataRange, options);
         }
 
-        function reportEmailSummary(summary) {
-            if (!summary) return;
+        // What a run did not do: rows left over and placeholders without a column.
+        function generationNotes(result) {
+            let notes = '';
+            if (result.notProcessed) {
+                notes += ` ${result.notProcessed} more row(s) were not turned into reports because ${result.notProcessedReason}: run again on the remaining rows (enter a range such as A52:E200 with its header row).`;
+            }
+            if (result.unmatchedPlaceholders && result.unmatchedPlaceholders.length) {
+                notes += ` No column matches: ${result.unmatchedPlaceholders.join(', ')}.`;
+            }
+            return notes;
+        }
 
-            // showAlert replaces any existing alert, so report email results as one message.
+        // showAlert replaces any existing alert, so the email result joins the run's message.
+        function emailSummaryText(summary) {
+            if (!summary) return { text: '', problems: false };
             const hasProblems = summary.failed > 0 || summary.skipped > 0;
             let message = `Emailed ${summary.sent} report${summary.sent === 1 ? '' : 's'}`;
             if (summary.recipientColumn) {
@@ -1233,7 +1280,7 @@ Best regards</textarea>
                     (summary.errors || []).slice(0, 5).join('; ');
             }
 
-            showAlert(message, hasProblems ? 'error' : 'success');
+            return { text: message, problems: hasProblems };
         }
 
         function updateProgress(percentage, text) {
@@ -1282,6 +1329,11 @@ Best regards</textarea>
                         `;
                     }
                 });
+            }
+
+            if (result.folderUrl) {
+                html += '<div class="help-text" style="margin-top: 8px;">Saved in the Drive folder <a href="' +
+                    safeUrl(result.folderUrl) + '" target="_blank" rel="noopener">' + escapeHtml(result.folderName) + '</a>.</div>';
             }
 
             if (html) {
@@ -1341,7 +1393,7 @@ Best regards</textarea>
             
             let html = '';
             analytics.recentActivity.forEach(activity => {
-                const date = new Date(activity.timestamp).toLocaleDateString();
+                const date = escapeHtml(activity.when || '');
                 html += `
                     <div class="history-item">
                         <div class="history-info">
@@ -1417,11 +1469,9 @@ Best regards</textarea>
             const chosenZone = config.timezone || (data.timezones && data.timezones.defaultTimezone) || '';
             fillSelect('scheduleTimezone', timezones, chosenZone);
 
-            const scriptTz = (data.timezones && data.timezones.scriptTimezone) || '';
             const sheetTz = (data.timezones && data.timezones.spreadsheetTimezone) || '';
             document.getElementById('timezoneHelp').textContent =
-                'Runs are scheduled in this zone. Your script zone is ' + scriptTz +
-                (sheetTz ? '; this spreadsheet uses ' + sheetTz + '.' : '.');
+                'Runs are scheduled in this zone' + (sheetTz ? '; this spreadsheet uses ' + sheetTz + ' (the default).' : '.');
 
             // Week days, month days, hours
             fillSelect('scheduleWeekDay', data.weekDays || [], config.weekDay || 'MONDAY');
@@ -1453,6 +1503,7 @@ Best regards</textarea>
                 config.batchSize || data.maxBatchSize || 25;
             document.getElementById('scheduleBatchSize').max = data.maxBatchSize || 50;
 
+            document.getElementById('scheduleFolder').checked = config.saveToFolder !== false;
             const emailOn = !!config.emailReports;
             document.getElementById('scheduleEmail').checked = emailOn;
             document.getElementById('scheduleEmailConfig').style.display = emailOn ? 'block' : 'none';
@@ -1534,8 +1585,13 @@ Best regards</textarea>
                 timezone: document.getElementById('scheduleTimezone').value,
                 dateFormat: document.getElementById('scheduleDateFormat').value,
                 batchSize: document.getElementById('scheduleBatchSize').value,
+                saveToFolder: document.getElementById('scheduleFolder').checked,
                 emailReports: document.getElementById('scheduleEmail').checked
             };
+
+            if (config.emailReports && !confirm('Every scheduled run will email each report as a PDF to the address in its own row, without asking again. Continue?')) {
+                return;
+            }
 
             if (config.emailReports) {
                 config.emailConfig = {
@@ -1678,11 +1734,15 @@ Best regards</textarea>
 
         // Template Manager Integration
         function openTemplateManager() {
-            google.script.run.openTemplateManager();
+            google.script.run
+                .withFailureHandler(function(error) { showAlert('Could not open the Template Manager: ' + error.message, 'error'); })
+                .openTemplateManager();
         }
 
         function openReportHistory() {
-            google.script.run.openReportHistory();
+            google.script.run
+                .withFailureHandler(function(error) { showAlert('Could not open the history: ' + error.message, 'error'); })
+                .openReportHistory();
         }
 
         function showAlert(message, type) {

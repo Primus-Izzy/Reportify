@@ -136,7 +136,7 @@
             }
             var html = '';
             history.forEach(function(entry, i) {
-                var date = entry.timestamp ? new Date(entry.timestamp).toLocaleString() : 'Unknown date';
+                var date = entry.when || 'Unknown date';
                 var reportsHtml = '';
                 (entry.results || []).forEach(function(r) {
                     if (r.success) {

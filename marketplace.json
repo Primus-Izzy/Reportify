@@ -1,0 +1,100 @@
+{
+  "name": "Reportify",
+  "tagline": "Merge spreadsheet rows into Google Docs and Slides reports, on demand or on a schedule",
+  "shortDescription": "Turn each row of a sheet into a personalised Google Doc or Slides report from a template. Save them in Drive, email them as PDFs, or run on a schedule.",
+  "description": "Reportify merges the rows of a Google Sheet into a Google Docs or Google Slides template. Write placeholders such as {{Client}} and {{Amount}} in the template, point Reportify at your data, and it creates one report per row, saved in a Drive folder of your choice.\n\nValues are inserted as they are displayed in the sheet, so dates, currency and zeros look the same in the report. Reportify tells you which placeholders have no matching column and how many rows were left over when a run is limited by the batch size, and it never changes the template itself.\n\nConditional sections let a report drop a block (a Doc section or a slide) when a range in the spreadsheet is empty, or show a text you choose instead. Reports can be emailed as PDFs to the address in each row, after a confirmation, and rows without a valid address are listed.\n\nA daily, weekly or monthly schedule runs a template on a time-driven trigger in the time zone you choose, and every run is recorded in a Reportify Run Log sheet, including runs that were skipped or failed. A history of recent runs, simple analytics and settings for the default batch size and the Drive folder are included.\n\nEverything stays inside your Google account. Reportify calls no outside service, and email goes through Google.",
+  "category": "Office applications",
+  "features": [
+    "One Google Doc or Slides report per spreadsheet row, from a template with {{column}} placeholders",
+    "Placeholders ignore capitalisation and spacing; Docs body, header and footer are merged",
+    "Values appear as displayed in the sheet (dates, currency, zeros); blank rows are skipped",
+    "Template Manager: add a template by ID or link, detect placeholders, define sections, delete",
+    "Conditional sections that drop out (or show your text) when their spreadsheet range is empty",
+    "Reports saved in a Drive folder you name; the folder is created once and reused",
+    "Optional PDF email to the address in each row, with a confirmation and a list of rows without an address",
+    "Daily, weekly or monthly schedule in the time zone you choose, with a Reportify Run Log sheet",
+    "Run summary: rows left over, placeholders without a column, sections omitted, email result",
+    "Report history with links, analytics, and settings for batch size and folder"
+  ],
+  "howToUse": [
+    "Make a template in Google Docs or Slides and write placeholders such as {{Client}} and {{Amount}} that match the column headers in the first row of your data.",
+    "Open Extensions > Reportify > Template Manager, paste the template's ID or link, click Detect Placeholders, name it and click Save Template.",
+    "Open Extensions > Reportify > Open Report Builder, check the data range (empty means the whole sheet) and select the template.",
+    "Click Validate Setup to see placeholders without a matching column, then choose the batch size, the Drive folder and email options.",
+    "Click Generate Reports; links to the new reports appear in the list.",
+    "To run automatically, open the Schedule tab, choose the template, frequency, hour and time zone and click Save & Enable; read results in the Reportify Run Log sheet.",
+    "Open Report History and Settings from the Extensions > Reportify menu."
+  ],
+  "scopes": [
+    {
+      "scope": "https://www.googleapis.com/auth/spreadsheets.currentonly",
+      "why": "Reads the data the user points at and the ranges of conditional sections, and writes the Reportify Run Log sheet, in the spreadsheet where the add-on is used."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.container.ui",
+      "why": "Shows the Reportify menu, the sidebar and the Template Manager, History and Settings dialogs inside Google Sheets."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/documents",
+      "why": "Opens the Google Docs template and the copies Reportify makes, and replaces the placeholders in the copies (body, header and footer)."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/presentations",
+      "why": "Opens the Google Slides template and the copies Reportify makes, and replaces the placeholders in the copies."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/drive",
+      "why": "Copies the template file the user chooses by its ID, creates the reports folder and saves the copies in it, and exports a report to PDF for email. drive.file cannot be used because it only covers files the add-on created, not a template the user selects by ID."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.send_mail",
+      "why": "Sends the report PDFs with MailApp when the user ticks Email reports, only to the address in each row. It gives no access to the user's mailbox."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.scriptapp",
+      "why": "Creates and removes the single time-driven trigger of a schedule (one per user and spreadsheet)."
+    }
+  ],
+  "dataUse": [
+    "Reportify reads the data range the user selects and the ranges of conditional sections in the spreadsheet where it is used.",
+    "It copies the template file in the user's Drive and writes the merged data into the copies, saved in a Drive folder in the user's account.",
+    "Templates, settings and the report history (report names, links and counts, never row data) are stored in the spreadsheet's document properties; the schedule and the reports folder ID are stored in the user's own properties.",
+    "When the user chooses to email reports, each PDF is sent through Google (MailApp) to the address in its own row; nothing is sent otherwise.",
+    "A schedule writes one row per run to a Reportify Run Log sheet in the spreadsheet.",
+    "No data leaves Google."
+  ],
+  "externalServices": [],
+  "keywords": [
+    "report generator",
+    "mail merge",
+    "google docs",
+    "google slides",
+    "pdf reports",
+    "scheduled reports",
+    "client reports",
+    "invoices",
+    "letters",
+    "templates",
+    "google sheets"
+  ],
+  "screenshot": {
+    "open": "openReportBuilder",
+    "setup": [
+      {
+        "eval": "(function () { var ss = SpreadsheetApp.getActiveSpreadsheet(); var sheet = ss.insertSheet('Client data (example)'); sheet.getRange(1, 1, 5, 4).setValues([['Client', 'Amount', 'Email', 'Due date'], ['Acme Ltd (example)', '$1,200', 'billing@acme.example', '2026-12-31'], ['Globex Corp (example)', '$860', 'accounts@globex.example', '2026-12-31'], ['Initech (example)', '$2,450', 'ap@initech.example', '2027-01-15'], ['Umbrella Co (example)', '$310', 'pay@umbrella.example', '2027-01-15']]); sheet.setFrozenRows(1); ss.setActiveSheet(sheet); })()"
+      },
+      {
+        "fn": "createReportTemplate",
+        "args": [
+          {
+            "name": "Monthly invoice (example)",
+            "description": "Example template: replace with your own Doc",
+            "type": "doc",
+            "sourceId": "example-template-id-0001"
+          }
+        ]
+      }
+    ],
+    "sheet": "Client data (example)"
+  }
+}

@@ -2,143 +2,82 @@
 
 **Author:** [Isreal Oyarinde](https://github.com/Primus-Izzy)
 
-## 1. Summary
+Merge the rows of a Google Sheet into Google Docs or Google Slides templates: one personalised report per row, saved in your Drive, optionally emailed as a PDF, on demand or on a schedule.
 
-Reportify is a Google Sheets add-on that generates Google Docs and Google Slides
-reports by merging spreadsheet rows into a template. One report is produced per
-data row. Reports can be emailed to an address held in the row itself, and the
-whole thing can be put on an Apps Script time-driven schedule.
+## Features
 
-## 2. What the add-on actually does
+- **Templates in Google Docs or Slides** with `{{column_name}}` placeholders. Placeholders match the column headers of your data, ignoring capitalisation and spaces inside the braces (`{{Client}}`, `{{ client }}`). In Docs the body, header and footer are merged.
+- **One report per row.** Values are inserted as they appear in the sheet (dates, currency and zeros as displayed). Blank rows are skipped. Up to 50 reports per run (the default is set in Settings); the result tells you how many rows were left and which `{{placeholders}}` no column provides.
+- **Template Manager** (Extensions > Reportify > Template Manager): add a template from the ID or the link of a Doc or Slides file, detect its placeholders, define conditional sections and delete templates.
+- **Conditional sections**: mark a block with `{{#section:Name}}` ... `{{/section:Name}}` in a Doc (or put `{{#section:Name}}` on a slide) and tie it to a range of the spreadsheet. When the range has no data rows the block is removed from the report, or replaced by text you choose.
+- **Drive folder**: reports are saved in a folder in your Drive (default `Reportify Reports`; the name is set in Settings). The folder is created once and reused.
+- **Email**: optionally send each report as a PDF to the address in its own row (any column whose header contains "email", or the column you name). Subject and message can use `{{placeholders}}`. Rows without a valid address are listed, not skipped silently.
+- **Schedule**: daily, weekly or monthly runs of a template on a time-driven trigger, in a time zone you choose (the spreadsheet's by default). Each run, including skipped and failed runs, is written to the **Reportify Run Log** sheet.
+- **Report History** and **Analytics**: the newest runs with links to their reports; template counts and usage.
+- **Settings**: default batch size and Drive folder name, stored with the spreadsheet.
 
-### Template-based generation
-* Templates are Google Docs or Google Slides files that you already own. You
-  register one by pasting its Drive file ID into the Template Manager.
-* Placeholders are written `{{Column Name}}` and are replaced with the value in
-  the matching column of each data row.
-* **Detect Placeholders** reads the template and lists the placeholders it
-  contains, so you can check them against your headers before running.
+Not included: charts from the sheet are not embedded in reports (a chart you paste into the template stays exactly as it is), and the only outputs are Docs, Slides and PDF by email.
 
-### Bulk generation
-* The Report Builder sidebar reads the active sheet (or an explicit A1 range),
-  and generates one report per row up to a batch size you choose. The hard
-  ceiling is 50 reports per run.
-* Every generated report is a copy of the template saved in your Google Drive.
-* Failures are reported per row, in the sidebar and in the history, alongside
-  the successes. The count shown is the number of reports actually created.
+## Install
 
-### Email distribution
-* Optional. When enabled, each report is exported to PDF and emailed via
-  `GmailApp` to the address in the row's recipient column (auto-detected from a
-  header containing "email", or named explicitly).
-* Rows with no usable address are counted as skipped and named back to you
-  rather than dropped silently. Email sending uses your own Gmail quota.
+Google Workspace Marketplace: coming soon.
 
-### Scheduled runs
-* Schedules are real Apps Script **time-driven triggers**, created with
-  `ScriptApp.newTrigger('runScheduledReportify').timeBased()`. Daily, weekly
-  (you pick the weekday) and monthly (you pick a day between 1 and 28) are
-  supported, at an hour you choose.
-* **The schedule runs in a timezone you choose.** The default is
-  `Session.getScriptTimeZone()`; the spreadsheet's own zone and a list of IANA
-  zones are offered, and the chosen zone is passed to
-  `ClockTriggerBuilder.inTimezone()`. The sidebar always states, in words, the
-  zone a schedule runs in.
-* The trigger runs **under the authorisation of whoever installed it**, using
-  that account's Apps Script and Gmail quotas, and only while that
-  authorisation is valid.
-* **Timing is approximate by design.** Apps Script fires hourly/daily triggers
-  inside a window around the requested hour, not at an exact minute. The
-  sidebar says so rather than implying to-the-minute delivery.
-* Saving a schedule deletes this project's existing report triggers first, so
-  repeated saves cannot leave duplicates behind. Disabling deletes the trigger
-  via `ScriptApp.deleteTrigger` and forgets the settings.
-* The status shown in the sidebar is read back from
-  `ScriptApp.getProjectTriggers()` on every refresh — not from a stored flag.
-  If settings exist with no matching trigger, it says exactly that and warns
-  that nothing will run; if a trigger exists with no settings, it says that too.
+### Try it from source
 
-### Run log
-* Every run — scheduled or started from the menu — appends one row to a sheet
-  named **Reportify Run Log**, recording:
-  the timestamp (written with `Utilities.formatDate` in the schedule's
-  timezone), the timezone, the trigger id or "manual run", the schedule
-  description, the outcome, a detail line, the names of the files produced, the
-  sections that were omitted, and the error text on failure.
-* Outcomes are `Generated`, `Generated with errors`, `Skipped` or `Failed`.
-  A run that produced nothing is never logged as a success. Reasons that get
-  logged as `Skipped` include: no schedule saved, the template was deleted, the
-  data range held no rows, and the document lock was already held.
-* Generation is wrapped in try/catch and the caught error text is written to
-  the log verbatim.
-* A `LockService` document lock stops two overlapping runs from writing the
-  same report; a run that cannot take the lock is logged as skipped with that
-  reason.
-* The date format used in the log is a user choice: `yyyy-MM-dd` (default),
-  `dd/MM/yyyy` or `MM/dd/yyyy`.
-* Clearing the log asks for confirmation naming the sheet and the row count.
+**Without tools**
 
-### Conditional sections
-* A section is a block of a template bound to a range in your spreadsheet.
-  In a Doc, wrap it between paragraphs containing `{{#section:Name}}` and
-  `{{/section:Name}}`. In Slides, put `{{#section:Name}}` on the slide.
-* Sections are configured per template in the Template Manager: the sheet and
-  range to test, whether the first row is a header, whether the section is
-  conditional, and what to do when the range resolves to no data rows.
-* When a conditional section's range has no data rows, the default behaviour is
-  to **omit the section entirely** — markers, heading and body all removed. The
-  alternative, which you have to select deliberately, keeps the section and
-  shows placeholder text you write yourself. There is no automatic
-  "no data" stand-in.
-* Section decisions are made once per run and recorded in the run log's
-  *Sections Omitted* column, with the reason (row count and range).
-* **Check Against Data** evaluates the sections against the sheet as it stands
-  now and reports the real row counts, so you can see what a run would drop.
+1. Create a spreadsheet and open Extensions > Apps Script.
+2. Copy each file from `src/` into the project (`Code.gs`, `Sidebar.html`, `TemplateManager.html`, `History.html`, `Settings.html`) and replace the manifest: Project Settings > "Show appsscript.json in editor", then paste `src/appsscript.json`.
+3. Save and reload the spreadsheet. Extensions > Reportify appears; the first use asks for permission.
 
-## 3. Technical notes
+**With clasp**
 
-* **Backend:** Google Apps Script (V8), using `DocumentApp`, `SlidesApp`,
-  `DriveApp`, `GmailApp`, `ScriptApp`, `LockService` and `PropertiesService`.
-* **Frontend:** HTML Service — a sidebar (Report Builder, with Generate,
-  Schedule and Analytics tabs) plus three dialogs: Template Manager, Report
-  History and Settings.
-* **Storage:** template definitions, generation history, user settings and the
-  schedule configuration live in this spreadsheet's document properties. The
-  run log lives in the `Reportify Run Log` sheet.
+1. `npm install`
+2. `npm run deploy -- login`
+3. `npm run deploy -- setup`
+4. `npm run deploy -- push`
+5. In the Apps Script editor choose Deploy > Test deployments > Install.
 
-### Key server functions
+## Usage
 
-| Function | Purpose |
-| --- | --- |
-| `runScheduledReportify(e)` | The trigger handler. Runs with no UI. |
-| `runScheduledReportNow()` | Menu item: runs the saved schedule immediately. |
-| `createReportSchedule(config)` | Validates, replaces triggers, installs one. |
-| `disableReportSchedule()` | Deletes the trigger and the saved settings. |
-| `getScheduleStatus()` | Live state, read from `ScriptApp.getProjectTriggers()`. |
-| `getScheduleSetupData()` | Templates, sheets, timezones, weekdays, formats. |
-| `getScheduleRunLog(limit)` | Recent run-log rows, newest first. |
-| `clearScheduleRunLog()` | Guarded erase of the run-log rows. |
-| `openRunLog()` | Opens (creating if needed) the run-log sheet. |
-| `generateReports(id, range, options)` | The one generation path, shared by manual and scheduled runs. |
-| `updateTemplateSections(id, sections)` | Saves a template's conditional sections. |
-| `previewTemplateSections(id)` | Evaluates sections against current data. |
+1. Make a template in Google Docs or Slides and write placeholders such as `{{Client}}` and `{{Amount}}` where the data belongs. The column headers in the first row of your data are the placeholder names.
+2. Open Extensions > Reportify > Template Manager.
+3. Add the template: paste its ID or link, pick Doc or Slides, click Detect Placeholders, give it a name and click Save Template.
+4. Open Extensions > Reportify > Open Report Builder. Check the data range (leave it empty for the whole sheet, or enter one such as `A1:E100` including the header row), choose the template and click Validate Setup to see placeholders without a matching column.
+5. Choose the batch size, whether to save the reports in the Reportify folder, and whether to email them, then click Generate Reports. Links to the reports appear in the list.
+6. To run automatically, open the Schedule tab, choose the template, sheet, range, frequency, hour and time zone, and click Save & Enable. Check results in the Reportify Run Log sheet (Extensions > Reportify > Open Run Log). A schedule runs under your account; you can Disable it at any time.
+7. Report History shows earlier runs and Settings holds the default batch size and the folder name.
 
-### OAuth scopes
+## Permissions
 
-Declared in `appsscript.json`, and each one is used:
+| Scope | Why |
+|---|---|
+| `spreadsheets.currentonly` | Reads the data you point at, reads the ranges of conditional sections, and writes the Reportify Run Log sheet, in the current spreadsheet only. |
+| `script.container.ui` | The menu, the sidebar and the dialogs. |
+| `documents` | Opens the Google Docs template and the copies Reportify makes, and replaces the placeholders in the copies. |
+| `presentations` | The same for Google Slides. |
+| `drive` | Copies your template file (chosen by its ID), creates the reports folder and saves copies in it, and exports a report to PDF for email. This is a restricted scope: `drive.file` only covers files an add-on created itself, so it cannot copy a template you pick by ID. Public Marketplace publication needs Google's security assessment for this scope. |
+| `script.send_mail` | Sends report PDFs with `MailApp`, only when you tick "Email reports" and only to the address in each row. It is not Gmail access: it cannot read mail. |
+| `script.scriptapp` | Creates and removes the time-driven trigger for a schedule. At most one trigger is created for each user and spreadsheet. |
 
-* `spreadsheets.currentonly` — reading the data and writing the run log
-* `script.container.ui` — the sidebar and dialogs
-* `documents` / `presentations` — reading templates and editing generated files
-* `drive` — copying template files
-* `gmail.send` — emailing generated reports
-* `script.scriptapp` — creating, reading and deleting the time-driven trigger
+## Privacy
 
-## 4. Limits worth knowing
+Everything stays in your Google account. Reportify reads your spreadsheet, copies your template in Drive and writes the merged copies there; templates, settings, history and the schedule are stored in the spreadsheet's document properties (the schedule and the folder ID in your user properties). The history keeps report names, links and counts, never the rows. Email is sent through Google (`MailApp`). Reportify calls no external service.
 
-* Apps Script's document/presentation creation and Gmail sending quotas apply
-  per account, per day.
-* A single run has a 6-minute execution limit; large batches will hit it before
-  the 50-report ceiling if the templates are big.
-* Trigger firing is windowed, not exact.
-* Monthly schedules are limited to days 1–28 so that they fire in every month.
+## Development
+
+```
+npm test            # static checks, runtime smoke tests and unit tests
+npm run test:ui     # sidebar and dialogs in headless Chromium
+npm run check       # static check report
+```
+
+Layout: `src/` (the add-on), `test/` (unit tests; `reportify-fakes.mjs` fakes Docs and Slides, which the shared mock does not model), `test-ui/` (browser tests), `tools/` (shared test tooling), `specs/` (the owner's design documents).
+
+## Contributing
+
+Issues and pull requests are welcome on GitHub: https://github.com/Primus-Izzy/Reportify. Website: https://primus-izzy.github.io/Reportify/
+
+## License
+
+MIT

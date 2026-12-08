@@ -102,6 +102,11 @@
                     <div class="hint">Maximum number of reports generated per run when no explicit batch size is chosen (1–50). Stored with this spreadsheet.</div>
                 </div>
                 <div class="form-group">
+                    <label for="reportFolder">Drive folder for the reports</label>
+                    <input type="text" id="reportFolder" maxlength="100" disabled>
+                    <div class="hint">Reports are saved in a folder with this name in your Drive (it is created the first time, and reused after that). Up to 100 characters.</div>
+                </div>
+                <div class="form-group">
                     <button class="button" id="saveBtn" onclick="saveSettings()" disabled>Save Settings</button>
                     <span class="spinner" id="status">Loading current settings…</span>
                 </div>
@@ -123,6 +128,8 @@
                 .withSuccessHandler(function(settings) {
                     document.getElementById('defaultBatchSize').value = Number(settings.defaultBatchSize) || 25;
                     document.getElementById('defaultBatchSize').disabled = false;
+                    document.getElementById('reportFolder').value = settings.reportFolder || '';
+                    document.getElementById('reportFolder').disabled = false;
                     document.getElementById('saveBtn').disabled = false;
                     document.getElementById('status').textContent = '';
                 })
@@ -157,7 +164,7 @@
                     btn.textContent = 'Save Settings';
                     showAlert('Save failed: ' + err.message, 'error');
                 })
-                .updateUserSettings({ defaultBatchSize: batch });
+                .updateUserSettings({ defaultBatchSize: batch, reportFolder: document.getElementById('reportFolder').value });
         }
 
         loadSettings();
