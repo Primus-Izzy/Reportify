@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reportify - Report Builder</title>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #202124;
+            background-color: #fafafa;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4285f4 0%, #34a853 100%);
+            color: white;
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 500;
+            margin: 0;
+            display: flex;
+            align-items: center;
+        }
+
+        .header .icon {
+            width: 20px;
+            height: 20px;
+            margin-right: 8px;
+            background: white;
+            border-radius: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #4285f4;
+            font-weight: bold;
+        }
+
+        .container {
+            padding: 16px;
+            max-width: 100%;
+        }
+
+        .section {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .section-header {
+            background: #f8f9fa;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e0e0e0;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .section-content {
+            padding: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group:last-child {
+            margin-bottom: 0;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #3c4043;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dadce0;
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: inherit;
+            background: white;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 1px #1a73e8;
+        }
+
+        .button {
+            background: #1a73e8;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            min-height: 36px;
+        }
+
+        .button:hover {
+            background: #1557b0;
+        }
+
+        .button:disabled {
+            background: #f1f3f4;
+            color: #5f6368;
+            cursor: not-allowed;
+        }
+
+        .button.secondary {
+            background: white;
+            color: #1a73e8;
+            border: 1px solid #dadce0;
+        }
+
+        .button.secondary:hover {
+            background: #f8f9fa;
+        }
+
+        .button.success {
+            background: #34a853;
+        }
+
+        .button.success:hover {
+            background: #137333;
+        }
+
+        .button.danger {
+            background: #ea4335;
+        }
+
+        .button.danger:hover {
+            background: #d33b2c;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .template-list {
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            max-height: 200px;
+            overflow-y: auto;
+            background: white;
+        }
+
+        .template-item {
+            padding: 12px;
+            border-bottom: 1px solid #f1f3f4;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .template-item:last-child {
+            border-bottom: none;
+        }
+
+        .template-item:hover {
+            background: #f8f9fa;
+        }
+
+        .template-item.selected {
+            background: #e8f0fe;
+            border-color: #1a73e8;
+        }
+
+        .template-info {
+            flex: 1;
+        }
+
+        .template-name {
+            font-weight: 500;
+            color: #202124;
+            margin-bottom: 4px;
+        }
+
+        .template-meta {
+            font-size: 12px;
+            color: #5f6368;
+        }
+
+        .template-type {
+            display: inline-block;
+            background: #e8f0fe;
+            color: #1a73e8;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+            text-transform: uppercase;
+            margin-left: 8px;
+        }
+
+        .data-info {
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 13px;
+        }
+
+        .data-info strong {
+            color: #1a73e8;
+        }
+
+        .progress-bar {
+            background: #e0e0e0;
+            border-radius: 4px;
+            height: 8px;
+            overflow: hidden;
+            margin: 8px 0;
+        }
+
+        .progress-fill {
+            background: #34a853;
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .alert {
+            padding: 12px 16px;
+            border-radius: 4px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .alert.success {
+            background: #e8f5e8;
+            border: 1px solid #c3e6c3;
+            color: #137333;
+        }
+
+        .alert.error {
+            background: #fce8e6;
+            border: 1px solid #f9ab00;
+            color: #d93025;
+        }
+
+        .alert.info {
+            background: #e8f0fe;
+            border: 1px solid #aecbfa;
+            color: #1a73e8;
+        }
+
+        .alert.warning {
+            background: #fef7e0;
+            border: 1px solid #fdd663;
+            color: #e8710a;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            width: 24px;
+            height: 24px;
+            border: 2px solid #f1f3f4;
+            border-top: 2px solid #1a73e8;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 8px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 24px;
+            font-weight: 500;
+            color: #1a73e8;
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #5f6368;
+            text-transform: uppercase;
+            font-weight: 500;
+        }
+
+        .report-history {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+        }
+
+        .history-item {
+            padding: 12px;
+            border-bottom: 1px solid #f1f3f4;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .history-info {
+            flex: 1;
+        }
+
+        .history-title {
+            font-weight: 500;
+            color: #202124;
+            margin-bottom: 4px;
+        }
+
+        .history-meta {
+            font-size: 12px;
+            color: #5f6368;
+        }
+
+        .history-count {
+            background: #e8f0fe;
+            color: #1a73e8;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #5f6368;
+        }
+
+        .empty-state .icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 12px;
+            background: #f1f3f4;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #e0e0e0;
+            margin-bottom: 16px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            background: #f8f9fa;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            color: #5f6368;
+            transition: all 0.2s;
+        }
+
+        .tab.active {
+            background: white;
+            color: #1a73e8;
+            border-bottom: 2px solid #1a73e8;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .email-config {
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            padding: 16px;
+            margin-top: 16px;
+        }
+
+        .email-config h4 {
+            margin: 0 0 12px 0;
+            font-size: 14px;
+            font-weight: 500;
+            color: #202124;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .range-input {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .range-input input {
+            flex: 1;
+        }
+
+        .help-text {
+            font-size: 12px;
+            color: #5f6368;
+            margin-top: 4px;
+            line-height: 1.4;
+        }
+
+        .quick-actions {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .quick-action {
+            flex: 1;
+            padding: 12px;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+            color: #5f6368;
+            font-size: 13px;
+        }
+
+        .quick-action:hover {
+            border-color: #1a73e8;
+            color: #1a73e8;
+            background: #f8f9ff;
+        }
+
+        .quick-action .icon {
+            font-size: 18px;
+            margin-bottom: 4px;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><span class="icon">📊</span>Report Builder</h1>
+    </div>
+
+    <div class="container">
+        <!-- Quick Actions -->
+        <div class="quick-actions">
+            <a href="#" class="quick-action" onclick="openTemplateManager()">
+                <span class="icon">📝</span>
+                <span>Templates</span>
+            </a>
+            <a href="#" class="quick-action" onclick="openReportHistory()">
+                <span class="icon">📋</span>
+                <span>History</span>
+            </a>
+            <a href="#" class="quick-action" onclick="openScheduler()">
+                <span class="icon">⏰</span>
+                <span>Schedule</span>
+            </a>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('generate')">Generate</button>
+            <button class="tab" onclick="switchTab('analytics')">Analytics</button>
+        </div>
+
+        <!-- Generate Tab Content -->
+        <div class="tab-content active" id="generateTab">
+            <!-- Data Selection -->
+            <div class="section">
+                <div class="section-header">
+                    <span>📋 Data Selection</span>
+                    <button class="button secondary" onclick="loadSheetData()">Refresh Data</button>
+                </div>
+                <div class="section-content">
+                    <div class="form-group">
+                        <label>Data Range</label>
+                        <div class="range-input">
+                            <input type="text" id="dataRange" placeholder="A1:E100 or leave empty for all data">
+                            <button class="button secondary" onclick="loadSpecificRange()">Load Range</button>
+                        </div>
+                        <div class="help-text">Leave empty to use all data in the sheet, or specify a range like A1:E100</div>
+                    </div>
+                    
+                    <div id="dataInfo" class="data-info hidden">
+                        <div><strong>Sheet:</strong> <span id="sheetName"></span></div>
+                        <div><strong>Range:</strong> <span id="rangeDisplay"></span></div>
+                        <div><strong>Rows:</strong> <span id="rowCount"></span> | <strong>Columns:</strong> <span id="colCount"></span></div>
+                        <div><strong>Headers:</strong> <span id="headersDisplay"></span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Template Selection -->
+            <div class="section">
+                <div class="section-header">
+                    <span>📄 Template Selection</span>
+                    <button class="button secondary" onclick="refreshTemplates()">Refresh</button>
+                </div>
+                <div class="section-content">
+                    <div id="templateList" class="template-list">
+                        <div class="empty-state">
+                            <div class="icon">📝</div>
+                            <div>No templates found</div>
+                            <div style="font-size: 12px; margin-top: 8px;">Create templates in Template Manager</div>
+                        </div>
+                    </div>
+                    
+                    <div class="button-group" style="margin-top: 16px;">
+                        <button class="button secondary" onclick="openTemplateManager()">
+                            Create Template
+                        </button>
+                        <button class="button secondary" onclick="previewSelectedTemplate()" id="previewBtn" disabled>
+                            Preview Template
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Report Configuration -->
+            <div class="section" id="configSection" style="display: none;">
+                <div class="section-header">
+                    <span>⚙️ Report Configuration</span>
+                </div>
+                <div class="section-content">
+                    <div class="form-group">
+                        <label>Batch Size (Max reports to generate)</label>
+                        <select id="batchSize">
+                            <option value="10">10 reports</option>
+                            <option value="25" selected>25 reports</option>
+                            <option value="50">50 reports</option>
+                        </select>
+                        <div class="help-text">Larger batch sizes may take longer to process</div>
+                    </div>
+
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="saveToFolder" checked>
+                        <label for="saveToFolder">Organize reports in a folder</label>
+                    </div>
+
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="emailReports">
+                        <label for="emailReports">Email reports after generation</label>
+                    </div>
+
+                    <!-- Email Configuration -->
+                    <div class="email-config" id="emailConfig" style="display: none;">
+                        <h4>📧 Email Settings</h4>
+                        <div class="form-group">
+                            <label>Email Subject Template</label>
+                            <input type="text" id="emailSubject" placeholder="Report for {{client_name}}" value="Your Report is Ready">
+                        </div>
+                        <div class="form-group">
+                            <label>Email Body</label>
+                            <textarea id="emailBody" rows="3" placeholder="Enter email message...">Hi,
+
+Please find your personalized report attached.
+
+Best regards</textarea>
+                        </div>
+                        <div class="help-text">You can use placeholders like {{column_name}} in subject and body</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Generation Progress -->
+            <div class="section" id="progressSection" style="display: none;">
+                <div class="section-header">
+                    <span>🚀 Generation Progress</span>
+                </div>
+                <div class="section-content">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <div id="progressText">Preparing to generate reports...</div>
+                    
+                    <div id="reportResults" class="hidden" style="margin-top: 16px;">
+                        <h4 style="margin-bottom: 12px;">Generated Reports:</h4>
+                        <div id="resultsList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="section">
+                <div class="section-header">
+                    <span>🚀 Actions</span>
+                </div>
+                <div class="section-content">
+                    <div class="button-group">
+                        <button class="button success" onclick="generateReports()" id="generateBtn" disabled>
+                            Generate Reports
+                        </button>
+                        <button class="button secondary" onclick="validateConfiguration()" id="validateBtn" disabled>
+                            Validate Setup
+                        </button>
+                    </div>
+                    
+                    <div class="help-text" style="margin-top: 12px;">
+                        💡 <strong>Tips:</strong><br>
+                        • Select your data range and template first<br>
+                        • Test with a small batch size initially<br>
+                        • Use placeholders in templates like {{column_name}}<br>
+                        • Generated reports are saved to your Google Drive
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analytics Tab Content -->
+        <div class="tab-content" id="analyticsTab">
+            <!-- Usage Statistics -->
+            <div class="section">
+                <div class="section-header">
+                    <span>📈 Usage Statistics</span>
+                    <button class="button secondary" onclick="refreshAnalytics()">Refresh</button>
+                </div>
+                <div class="section-content">
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-number" id="totalTemplates">0</div>
+                            <div class="stat-label">Templates</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number" id="totalReports">0</div>
+                            <div class="stat-label">Reports Generated</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number" id="avgReports">0</div>
+                            <div class="stat-label">Avg per Session</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number" id="mostUsed">-</div>
+                            <div class="stat-label">Most Used Template</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="section">
+                <div class="section-header">
+                    <span>🕒 Recent Activity</span>
+                </div>
+                <div class="section-content">
+                    <div class="report-history" id="recentActivity">
+                        <div class="empty-state">
+                            <div class="icon">📊</div>
+                            <div>No recent activity</div>
+                            <div style="font-size: 12px; margin-top: 8px;">Generate some reports to see history</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div id="loadingText">Loading...</div>
+    </div>
+
+    <script>
+        // Global variables
+        let currentData = null;
+        let selectedTemplate = null;
+        let templates = [];
+        let generationInProgress = false;
+
+        // Initialize the sidebar
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeSidebar();
+        });
+
+        function initializeSidebar() {
+            loadSheetData();
+            loadTemplates();
+            setupEventListeners();
+            refreshAnalytics();
+        }
+
+        function setupEventListeners() {
+            // Email reports checkbox
+            document.getElementById('emailReports').addEventListener('change', function() {
+                const emailConfig = document.getElementById('emailConfig');
+                emailConfig.style.display = this.checked ? 'block' : 'none';
+            });
+
+            // Data range input
+            document.getElementById('dataRange').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    loadSpecificRange();
+                }
+            });
+        }
+
+        function switchTab(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(tabName + 'Tab').classList.add('active');
+
+            // Refresh analytics if switching to analytics tab
+            if (tabName === 'analytics') {
+                refreshAnalytics();
+            }
+        }
+
+        function loadSheetData() {
+            showAlert('Loading sheet data...', 'info');
+            
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        currentData = result;
+                        displayDataInfo(result);
+                        enableValidationButton();
+                        showAlert('Data loaded successfully!', 'success');
+                    } else {
+                        showAlert(result.error || 'Failed to load data', 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    console.error('Error loading data:', error);
+                    showAlert('Error loading sheet data', 'error');
+                })
+                .getSheetData();
+        }
+
+        function loadSpecificRange() {
+            const rangeValue = document.getElementById('dataRange').value.trim();
+            if (!rangeValue) {
+                loadSheetData();
+                return;
+            }
+
+            showAlert('Loading range data...', 'info');
+            
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        currentData = result;
+                        displayDataInfo(result);
+                        enableValidationButton();
+                        showAlert('Range data loaded successfully!', 'success');
+                    } else {
+                        showAlert(result.error || 'Failed to load range data', 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    console.error('Error loading range data:', error);
+                    showAlert('Error loading range data', 'error');
+                })
+                .getSheetData(rangeValue);
+        }
+
+        function loadTemplates() {
+            google.script.run
+                .withSuccessHandler(function(templateList) {
+                    templates = templateList;
+                    displayTemplates(templateList);
+                })
+                .withFailureHandler(function(error) {
+                    console.error('Error loading templates:', error);
+                    showAlert('Error loading templates', 'error');
+                })
+                .getAllTemplates();
+        }
+
+        function displayTemplates(templateList) {
+            const container = document.getElementById('templateList');
+            
+            if (!templateList || templateList.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📝</div>
+                        <div>No templates found</div>
+                        <div style="font-size: 12px; margin-top: 8px;">Create templates in Template Manager</div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '';
+            
+            templateList.forEach(template => {
+                const item = document.createElement('div');
+                item.className = 'template-item';
+                item.dataset.templateId = template.id;
+                item.onclick = () => selectTemplate(template.id);
+                
+                item.innerHTML = `
+                    <div class="template-info">
+                        <div class="template-name">${escapeHtml(template.name)}</div>
+                        <div class="template-meta">
+                            ${template.description || 'No description'}
+                            <span class="template-type">${template.type}</span>
+                        </div>
+                    </div>
+                `;
+                
+                container.appendChild(item);
+            });
+        }
+
+        function selectTemplate(templateId) {
+            // Update UI
+            document.querySelectorAll('.template-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            document.querySelector(`[data-template-id="${templateId}"]`).classList.add('selected');
+            
+            // Update selected template
+            selectedTemplate = templates.find(t => t.id === templateId);
+            
+            // Enable buttons
+            document.getElementById('previewBtn').disabled = false;
+            document.getElementById('validateBtn').disabled = false;
+            
+            // Show configuration section
+            document.getElementById('configSection').style.display = 'block';
+            
+            enableGenerationIfReady();
+            
+            showAlert(`Template "${selectedTemplate.name}" selected`, 'info');
+        }
+
+        function displayDataInfo(data) {
+            if (!data || !data.success) return;
+
+            const dataInfoEl = document.getElementById('dataInfo');
+            document.getElementById('sheetName').textContent = data.rangeInfo.sheet;
+            document.getElementById('rangeDisplay').textContent = data.rangeInfo.range;
+            document.getElementById('rowCount').textContent = data.rangeInfo.numRows - 1;
+            document.getElementById('colCount').textContent = data.rangeInfo.numCols;
+            document.getElementById('headersDisplay').textContent = data.headers.join(', ');
+            
+            dataInfoEl.classList.remove('hidden');
+            dataInfoEl.classList.add('fade-in');
+        }
+
+        function enableValidationButton() {
+            if (currentData && currentData.success) {
+                document.getElementById('validateBtn').disabled = false;
+            }
+        }
+
+        function enableGenerationIfReady() {
+            if (currentData && currentData.success && selectedTemplate && !generationInProgress) {
+                document.getElementById('generateBtn').disabled = false;
+            }
+        }
+
+        function validateConfiguration() {
+            if (!currentData || !currentData.success) {
+                showAlert('Please load sheet data first', 'error');
+                return;
+            }
+
+            if (!selectedTemplate) {
+                showAlert('Please select a template first', 'error');
+                return;
+            }
+
+            showAlert('Validating configuration...', 'info');
+            
+            // Extract placeholders from template
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        validatePlaceholders(result.placeholders);
+                    } else {
+                        showAlert('Error validating template: ' + result.error, 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    console.error('Error extracting placeholders:', error);
+                    showAlert('Error validating template', 'error');
+                })
+                .extractPlaceholders(selectedTemplate.sourceId, selectedTemplate.type);
+        }
+
+        function validatePlaceholders(placeholders) {
+            const headers = currentData.headers.map(h => h.toLowerCase());
+            const missingPlaceholders = [];
+            
+            placeholders.forEach(placeholder => {
+                if (!headers.includes(placeholder.toLowerCase())) {
+                    missingPlaceholders.push(placeholder);
+                }
+            });
+            
+            if (missingPlaceholders.length > 0) {
+                showAlert(
+                    `Warning: These placeholders don't match your data columns: ${missingPlaceholders.join(', ')}`,
+                    'warning'
+                );
+            } else {
+                showAlert('Configuration looks good! Ready to generate reports.', 'success');
+            }
+            
+            // Show placeholder info
+            const infoText = placeholders.length > 0 
+                ? `Found ${placeholders.length} placeholders: ${placeholders.join(', ')}`
+                : 'No placeholders found in template';
+            
+            console.log('Placeholder validation:', infoText);
+        }
+
+        function generateReports() {
+            if (!currentData || !selectedTemplate || generationInProgress) {
+                showAlert('Please validate configuration first', 'error');
+                return;
+            }
+
+            generationInProgress = true;
+            document.getElementById('generateBtn').disabled = true;
+            document.getElementById('progressSection').style.display = 'block';
+            
+            const batchSize = parseInt(document.getElementById('batchSize').value);
+            const dataRange = document.getElementById('dataRange').value.trim() || null;
+            
+            const options = {
+                batchSize: batchSize,
+                saveToFolder: document.getElementById('saveToFolder').checked,
+                emailReports: document.getElementById('emailReports').checked
+            };
+
+            if (options.emailReports) {
+                options.emailConfig = {
+                    subject: document.getElementById('emailSubject').value,
+                    body: document.getElementById('emailBody').value
+                };
+            }
+            
+            showAlert('Starting report generation...', 'info');
+            updateProgress(0, 'Initializing report generation...');
+            
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    generationInProgress = false;
+                    document.getElementById('generateBtn').disabled = false;
+                    
+                    if (result.success) {
+                        updateProgress(100, 'Reports generated successfully!');
+                        displayGenerationResults(result);
+                        showAlert(`Successfully generated ${result.reportsGenerated} reports!`, 'success');
+                        
+                        // Refresh analytics
+                        setTimeout(refreshAnalytics, 1000);
+                    } else {
+                        updateProgress(0, 'Generation failed');
+                        showAlert('Error generating reports: ' + result.error, 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    generationInProgress = false;
+                    document.getElementById('generateBtn').disabled = false;
+                    updateProgress(0, 'Generation failed');
+                    console.error('Error generating reports:', error);
+                    showAlert('Error generating reports', 'error');
+                })
+                .generateReports(selectedTemplate.id, dataRange, options);
+        }
+
+        function updateProgress(percentage, text) {
+            document.getElementById('progressFill').style.width = percentage + '%';
+            document.getElementById('progressText').textContent = text;
+        }
+
+        function displayGenerationResults(result) {
+            const resultsContainer = document.getElementById('reportResults');
+            const resultsList = document.getElementById('resultsList');
+            
+            if (result.reports && result.reports.length > 0) {
+                let html = '';
+                result.reports.forEach((report, index) => {
+                    if (report.success) {
+                        html += `
+                            <div class="history-item">
+                                <div class="history-info">
+                                    <div class="history-title">${escapeHtml(report.reportName)}</div>
+                                    <div class="history-meta">
+                                        <a href="${report.reportUrl}" target="_blank">Open Report</a>
+                                    </div>
+                                </div>
+                                <div class="history-count">✓</div>
+                            </div>
+                        `;
+                    } else {
+                        html += `
+                            <div class="history-item">
+                                <div class="history-info">
+                                    <div class="history-title">Report ${index + 1}</div>
+                                    <div class="history-meta" style="color: #d93025;">Error: ${escapeHtml(report.error)}</div>
+                                </div>
+                                <div class="history-count">✗</div>
+                            </div>
+                        `;
+                    }
+                });
+                
+                resultsList.innerHTML = html;
+                resultsContainer.classList.remove('hidden');
+            }
+        }
+
+        function refreshTemplates() {
+            loadTemplates();
+            showAlert('Templates refreshed', 'info');
+        }
+
+        function previewSelectedTemplate() {
+            if (!selectedTemplate) {
+                showAlert('Please select a template first', 'error');
+                return;
+            }
+
+            const url = selectedTemplate.type === 'doc' 
+                ? `https://docs.google.com/document/d/${selectedTemplate.sourceId}/edit`
+                : `https://docs.google.com/presentation/d/${selectedTemplate.sourceId}/edit`;
+                
+            window.open(url, '_blank');
+        }
+
+        function refreshAnalytics() {
+            google.script.run
+                .withSuccessHandler(function(analytics) {
+                    displayAnalytics(analytics);
+                })
+                .withFailureHandler(function(error) {
+                    console.error('Error loading analytics:', error);
+                })
+                .getAnalyticsData();
+        }
+
+        function displayAnalytics(analytics) {
+            document.getElementById('totalTemplates').textContent = analytics.totalTemplates;
+            document.getElementById('totalReports').textContent = analytics.totalReportsGenerated;
+            document.getElementById('avgReports').textContent = analytics.averageReportsPerSession;
+            document.getElementById('mostUsed').textContent = analytics.mostUsedTemplate || '-';
+            
+            // Display recent activity
+            const activityContainer = document.getElementById('recentActivity');
+            
+            if (!analytics.recentActivity || analytics.recentActivity.length === 0) {
+                activityContainer.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📊</div>
+                        <div>No recent activity</div>
+                        <div style="font-size: 12px; margin-top: 8px;">Generate some reports to see history</div>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            analytics.recentActivity.forEach(activity => {
+                const date = new Date(activity.timestamp).toLocaleDateString();
+                html += `
+                    <div class="history-item">
+                        <div class="history-info">
+                            <div class="history-title">${escapeHtml(activity.templateName)}</div>
+                            <div class="history-meta">${date} • Range: ${activity.dataRange || 'All data'}</div>
+                        </div>
+                        <div class="history-count">${activity.reportCount}</div>
+                    </div>
+                `;
+            });
+            
+            activityContainer.innerHTML = html;
+        }
+
+        // Template Manager Integration
+        function openTemplateManager() {
+            google.script.run.openTemplateManager();
+        }
+
+        function openReportHistory() {
+            google.script.run.openReportHistory();
+        }
+
+        function openScheduler() {
+            google.script.run.openScheduler();
+        }
+
+        function showAlert(message, type) {
+            // Remove existing alerts
+            document.querySelectorAll('.alert').forEach(el => el.remove());
+            
+            const alert = document.createElement('div');
+            alert.className = `alert ${type}`;
+            alert.innerHTML = `
+                <span>${getAlertIcon(type)}</span>
+                <span>${escapeHtml(message)}</span>
+            `;
+            
+            document.querySelector('.container').insertBefore(alert, document.querySelector('.container').firstChild);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (alert.parentNode) {
+                    alert.remove();
+                }
+            }, 5000);
+        }
+
+        function getAlertIcon(type) {
+            const icons = {
+                success: '✅',
+                error: '❌',
+                info: 'ℹ️',
+                warning: '⚠️'
+            };
+            return icons[type] || 'ℹ️';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
