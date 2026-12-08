@@ -4,63 +4,141 @@
 
 ## 1. Summary
 
-Reportify is a Google Sheets add-on that automates the creation of reports in Google Docs and Google Slides. It allows you to merge data from a Google Sheet into a template, creating personalized documents and presentations for each row of data. This is ideal for generating things like monthly client reports, project status updates, or personalized sales proposals.
+Reportify is a Google Sheets add-on that generates Google Docs and Google Slides
+reports by merging spreadsheet rows into a template. One report is produced per
+data row. Reports can be emailed to an address held in the row itself, and the
+whole thing can be put on an Apps Script time-driven schedule.
 
-## 2. Core Features
+## 2. What the add-on actually does
 
-*   **Template-Based Generation:**
-    *   Create templates in Google Docs and Google Slides with placeholders for your data (e.g., `{{client_name}}`, `{{sales_amount}}`).
-    *   The add-on will merge data from your Google Sheet into these templates.
-*   **Chart & Narrative Integration:**
-    *   Embed charts from your Google Sheet directly into your reports.
-    *   Combine charts with narrative text to create comprehensive and easy-to-understand reports.
-*   **Bulk Generation:**
-    *   Generate a separate document or presentation for each row of data in your sheet.
-*   **Email Distribution:**
-    *   Automatically email the generated reports to a list of recipients.
+### Template-based generation
+* Templates are Google Docs or Google Slides files that you already own. You
+  register one by pasting its Drive file ID into the Template Manager.
+* Placeholders are written `{{Column Name}}` and are replaced with the value in
+  the matching column of each data row.
+* **Detect Placeholders** reads the template and lists the placeholders it
+  contains, so you can check them against your headers before running.
 
-## 3. Technical Stack
+### Bulk generation
+* The Report Builder sidebar reads the active sheet (or an explicit A1 range),
+  and generates one report per row up to a batch size you choose. The hard
+  ceiling is 50 reports per run.
+* Every generated report is a copy of the template saved in your Google Drive.
+* Failures are reported per row, in the sidebar and in the history, alongside
+  the successes. The count shown is the number of reports actually created.
 
-*   **Backend:** Google Apps Script, using the `Docs` and `Slides` Advanced Services, as well as the `Gmail` API.
-*   **Frontend:** A sidebar built with HTML Service for managing templates and running the report generation process.
-*   **Templates:** Google Docs and Google Slides will be used for the report templates.
-*   **Data Storage:** All data will be stored in the user's Google Sheet. Template configurations will be stored in `PropertiesService`.
+### Email distribution
+* Optional. When enabled, each report is exported to PDF and emailed via
+  `GmailApp` to the address in the row's recipient column (auto-detected from a
+  header containing "email", or named explicitly).
+* Rows with no usable address are counted as skipped and named back to you
+  rather than dropped silently. Email sending uses your own Gmail quota.
 
-## 4. Implementation Roadmap
+### Scheduled runs
+* Schedules are real Apps Script **time-driven triggers**, created with
+  `ScriptApp.newTrigger('runScheduledReportify').timeBased()`. Daily, weekly
+  (you pick the weekday) and monthly (you pick a day between 1 and 28) are
+  supported, at an hour you choose.
+* **The schedule runs in a timezone you choose.** The default is
+  `Session.getScriptTimeZone()`; the spreadsheet's own zone and a list of IANA
+  zones are offered, and the chosen zone is passed to
+  `ClockTriggerBuilder.inTimezone()`. The sidebar always states, in words, the
+  zone a schedule runs in.
+* The trigger runs **under the authorisation of whoever installed it**, using
+  that account's Apps Script and Gmail quotas, and only while that
+  authorisation is valid.
+* **Timing is approximate by design.** Apps Script fires hourly/daily triggers
+  inside a window around the requested hour, not at an exact minute. The
+  sidebar says so rather than implying to-the-minute delivery.
+* Saving a schedule deletes this project's existing report triggers first, so
+  repeated saves cannot leave duplicates behind. Disabling deletes the trigger
+  via `ScriptApp.deleteTrigger` and forgets the settings.
+* The status shown in the sidebar is read back from
+  `ScriptApp.getProjectTriggers()` on every refresh — not from a stored flag.
+  If settings exist with no matching trigger, it says exactly that and warns
+  that nothing will run; if a trigger exists with no settings, it says that too.
 
-### Phase 1: Core Document Generation (MVP)
-*   Implement the core functionality of generating Google Docs from a Google Sheet template.
-*   Create a simple sidebar UI for selecting the template and the data range.
+### Run log
+* Every run — scheduled or started from the menu — appends one row to a sheet
+  named **Reportify Run Log**, recording:
+  the timestamp (written with `Utilities.formatDate` in the schedule's
+  timezone), the timezone, the trigger id or "manual run", the schedule
+  description, the outcome, a detail line, the names of the files produced, the
+  sections that were omitted, and the error text on failure.
+* Outcomes are `Generated`, `Generated with errors`, `Skipped` or `Failed`.
+  A run that produced nothing is never logged as a success. Reasons that get
+  logged as `Skipped` include: no schedule saved, the template was deleted, the
+  data range held no rows, and the document lock was already held.
+* Generation is wrapped in try/catch and the caught error text is written to
+  the log verbatim.
+* A `LockService` document lock stops two overlapping runs from writing the
+  same report; a run that cannot take the lock is logged as skipped with that
+  reason.
+* The date format used in the log is a user choice: `yyyy-MM-dd` (default),
+  `dd/MM/yyyy` or `MM/dd/yyyy`.
+* Clearing the log asks for confirmation naming the sheet and the row count.
 
-### Phase 2: Slides Generation
-*   Add support for generating Google Slides presentations.
+### Conditional sections
+* A section is a block of a template bound to a range in your spreadsheet.
+  In a Doc, wrap it between paragraphs containing `{{#section:Name}}` and
+  `{{/section:Name}}`. In Slides, put `{{#section:Name}}` on the slide.
+* Sections are configured per template in the Template Manager: the sheet and
+  range to test, whether the first row is a header, whether the section is
+  conditional, and what to do when the range resolves to no data rows.
+* When a conditional section's range has no data rows, the default behaviour is
+  to **omit the section entirely** — markers, heading and body all removed. The
+  alternative, which you have to select deliberately, keeps the section and
+  shows placeholder text you write yourself. There is no automatic
+  "no data" stand-in.
+* Section decisions are made once per run and recorded in the run log's
+  *Sections Omitted* column, with the reason (row count and range).
+* **Check Against Data** evaluates the sections against the sheet as it stands
+  now and reports the real row counts, so you can see what a run would drop.
 
-### Phase 3: Chart Integration
-*   Implement the ability to embed charts from the Google Sheet into the generated reports.
+## 3. Technical notes
 
-### Phase 4: Email Distribution
-*   Add the email distribution feature.
-*   Allow users to customize the email subject and body.
+* **Backend:** Google Apps Script (V8), using `DocumentApp`, `SlidesApp`,
+  `DriveApp`, `GmailApp`, `ScriptApp`, `LockService` and `PropertiesService`.
+* **Frontend:** HTML Service — a sidebar (Report Builder, with Generate,
+  Schedule and Analytics tabs) plus three dialogs: Template Manager, Report
+  History and Settings.
+* **Storage:** template definitions, generation history, user settings and the
+  schedule configuration live in this spreadsheet's document properties. The
+  run log lives in the `Reportify Run Log` sheet.
 
-## 5. Market and Competition
+### Key server functions
 
-*   **Target Audience:** Business analysts, sales teams, and anyone who needs to create recurring reports.
-*   **Key Competitors:** There are several document generation add-ons for Google Workspace, such as Autocrat and Document Studio.
-*   **Competitive Advantage:**
-    *   **Focus on Reporting:** A specific focus on creating data-driven reports with charts and narrative.
-    *   **Modern UX:** A clean and modern user experience.
-    *   **Cost-Effective:** A free or low-cost alternative to paid document generation tools.
+| Function | Purpose |
+| --- | --- |
+| `runScheduledReportify(e)` | The trigger handler. Runs with no UI. |
+| `runScheduledReportNow()` | Menu item: runs the saved schedule immediately. |
+| `createReportSchedule(config)` | Validates, replaces triggers, installs one. |
+| `disableReportSchedule()` | Deletes the trigger and the saved settings. |
+| `getScheduleStatus()` | Live state, read from `ScriptApp.getProjectTriggers()`. |
+| `getScheduleSetupData()` | Templates, sheets, timezones, weekdays, formats. |
+| `getScheduleRunLog(limit)` | Recent run-log rows, newest first. |
+| `clearScheduleRunLog()` | Guarded erase of the run-log rows. |
+| `openRunLog()` | Opens (creating if needed) the run-log sheet. |
+| `generateReports(id, range, options)` | The one generation path, shared by manual and scheduled runs. |
+| `updateTemplateSections(id, sections)` | Saves a template's conditional sections. |
+| `previewTemplateSections(id)` | Evaluates sections against current data. |
 
-## 6. Go-To-Market Strategy
+### OAuth scopes
 
-*   **Positioning:** "Create beautiful reports from your Google Sheets data in minutes."
-*   **Distribution:** Publish on the Google Workspace Marketplace.
-*   **Content:** Create tutorials on how to create effective reports for different business functions.
+Declared in `appsscript.json`, and each one is used:
 
-## 7. Technical Feasibility and Quotas
+* `spreadsheets.currentonly` — reading the data and writing the run log
+* `script.container.ui` — the sidebar and dialogs
+* `documents` / `presentations` — reading templates and editing generated files
+* `drive` — copying template files
+* `gmail.send` — emailing generated reports
+* `script.scriptapp` — creating, reading and deleting the time-driven trigger
 
-*   The application is technically feasible using Google Apps Script.
-*   **Quotas to consider:**
-    *   **Document/Slides API usage:** The number of documents and presentations that can be created per day is limited.
-    *   **Email quota:** The number of emails that can be sent per day is limited.
-    *   **Script runtime:** Generating a large number of reports could be slow.
+## 4. Limits worth knowing
+
+* Apps Script's document/presentation creation and Gmail sending quotas apply
+  per account, per day.
+* A single run has a 6-minute execution limit; large batches will hit it before
+  the 50-report ceiling if the templates are big.
+* Trigger firing is windowed, not exact.
+* Monthly schedules are limited to days 1–28 so that they fire in every month.

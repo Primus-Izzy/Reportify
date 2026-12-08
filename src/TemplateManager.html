@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <title>Template Manager</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #202124;
+            background-color: #fafafa;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4285f4 0%, #34a853 100%);
+            color: white;
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .header h1 { font-size: 18px; font-weight: 500; }
+
+        .container { padding: 16px; display: flex; gap: 16px; align-items: flex-start; }
+
+        .col { flex: 1; min-width: 0; }
+
+        .section {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .section-header {
+            background: #f8f9fa;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e0e0e0;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .section-content { padding: 16px; }
+
+        .form-group { margin-bottom: 16px; }
+        .form-group:last-child { margin-bottom: 0; }
+
+        label { display: block; margin-bottom: 6px; font-weight: 500; color: #3c4043; }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dadce0;
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: inherit;
+            background: white;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 1px #1a73e8;
+        }
+
+        .hint { font-size: 12px; color: #5f6368; margin-top: 4px; }
+
+        .button {
+            background: #1a73e8;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            min-height: 36px;
+        }
+
+        .button:hover { background: #1557b0; }
+        .button:disabled { background: #f1f3f4; color: #5f6368; cursor: not-allowed; }
+        .button.secondary { background: white; color: #1a73e8; border: 1px solid #dadce0; }
+        .button.secondary:hover { background: #f8f9fa; }
+        .button.danger { background: #ea4335; }
+        .button.danger:hover { background: #d33b2c; }
+        .button.small { padding: 4px 10px; min-height: 28px; font-size: 12px; }
+
+        .button-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .template-list {
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            max-height: 380px;
+            overflow-y: auto;
+            background: white;
+        }
+
+        .template-item {
+            padding: 12px;
+            border-bottom: 1px solid #f1f3f4;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .template-item:last-child { border-bottom: none; }
+        .template-info { flex: 1; min-width: 0; }
+        .template-name { font-weight: 500; color: #202124; margin-bottom: 4px; word-break: break-word; }
+        .template-meta { font-size: 12px; color: #5f6368; word-break: break-word; }
+
+        .template-type {
+            display: inline-block;
+            background: #e8f0fe;
+            color: #1a73e8;
+            border-radius: 10px;
+            padding: 1px 8px;
+            font-size: 11px;
+            margin-left: 4px;
+        }
+
+        .placeholder-chip {
+            display: inline-block;
+            background: #f1f3f4;
+            color: #3c4043;
+            border-radius: 10px;
+            padding: 2px 8px;
+            font-size: 12px;
+            margin: 2px 4px 2px 0;
+        }
+
+        .empty-state { text-align: center; color: #5f6368; padding: 32px 16px; }
+        .empty-state .icon { font-size: 28px; margin-bottom: 8px; }
+
+        .alert {
+            padding: 10px 14px;
+            border-radius: 4px;
+            margin: 0 16px 0 16px;
+            margin-top: 12px;
+            font-size: 13px;
+        }
+        .alert.success { background: #e6f4ea; color: #137333; }
+        .alert.error { background: #fce8e6; color: #d93025; }
+        .alert.info { background: #e8f0fe; color: #1a73e8; }
+
+        .spinner { color: #5f6368; font-size: 13px; padding: 12px; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📝 Template Manager</h1>
+    </div>
+
+    <div id="alertHost"></div>
+
+    <div class="container">
+        <div class="col">
+            <div class="section">
+                <div class="section-header">
+                    <span>Saved Templates</span>
+                    <button class="button secondary small" onclick="loadTemplates()">Refresh</button>
+                </div>
+                <div class="section-content" style="padding: 8px;">
+                    <div class="template-list" id="templateList">
+                        <div class="spinner">Loading templates…</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="section">
+                <div class="section-header"><span>New Template</span></div>
+                <div class="section-content">
+                    <div class="form-group">
+                        <label for="tplName">Name</label>
+                        <input type="text" id="tplName" placeholder="Monthly Sales Report">
+                    </div>
+                    <div class="form-group">
+                        <label for="tplDesc">Description (optional)</label>
+                        <input type="text" id="tplDesc" placeholder="What this template is for">
+                    </div>
+                    <div class="form-group">
+                        <label for="tplType">Type</label>
+                        <select id="tplType">
+                            <option value="doc">Google Doc</option>
+                            <option value="slides">Google Slides</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="tplSourceId">Template document ID</label>
+                        <input type="text" id="tplSourceId" placeholder="Drive file ID of the template">
+                        <div class="hint">The ID from the document URL. Use {{Column Name}} placeholders in the document.</div>
+                    </div>
+                    <div class="form-group">
+                        <div class="button-group">
+                            <button class="button secondary" id="detectBtn" onclick="detectPlaceholders()">Detect Placeholders</button>
+                            <button class="button" id="saveBtn" onclick="saveTemplate()">Save Template</button>
+                        </div>
+                    </div>
+                    <div class="form-group" id="placeholderResult" style="display:none;">
+                        <label>Placeholders found</label>
+                        <div id="placeholderChips"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-header">
+                    <span id="sectionsTitle">Conditional Sections — new template</span>
+                    <button class="button secondary small" onclick="stopEditingSections()">New Template</button>
+                </div>
+                <div class="section-content">
+                    <div class="hint" style="margin-bottom: 12px;">
+                        Wrap a block of the template in <code>{{#section:Name}}</code> …
+                        <code>{{/section:Name}}</code> (in Slides, put <code>{{#section:Name}}</code>
+                        on the slide). Bind it to a range below: when that range holds no data rows,
+                        the whole block is dropped from the generated report.
+                    </div>
+
+                    <div id="sectionList"></div>
+
+                    <div class="form-group">
+                        <label for="secName">Section name</label>
+                        <input type="text" id="secName" placeholder="OpenIssues">
+                        <div class="hint">Must match the name inside the markers, exactly.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="secSheet">Sheet holding the section data</label>
+                        <input type="text" id="secSheet" placeholder="Leave blank for the active sheet">
+                    </div>
+                    <div class="form-group">
+                        <label for="secRange">Range</label>
+                        <input type="text" id="secRange" placeholder="A1:D50">
+                        <div class="hint">Leave blank to use all data on that sheet.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="secHasHeader">First row is a header</label>
+                        <select id="secHasHeader">
+                            <option value="yes">Yes — do not count it as data</option>
+                            <option value="no">No — every filled row is data</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="secConditional">Conditional</label>
+                        <select id="secConditional">
+                            <option value="yes">Yes — react to an empty range</option>
+                            <option value="no">No — always render this section</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="secBehaviour">When the range has no rows</label>
+                        <select id="secBehaviour" onchange="togglePlaceholderField()">
+                            <option value="omit">Omit the section entirely (default)</option>
+                            <option value="placeholder">Keep it and show my text instead</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="secPlaceholderGroup" style="display:none;">
+                        <label for="secPlaceholder">Placeholder text</label>
+                        <input type="text" id="secPlaceholder" placeholder="No open issues this period.">
+                    </div>
+                    <div class="form-group">
+                        <div class="button-group">
+                            <button class="button secondary" onclick="addSection()">Add Section</button>
+                            <button class="button" id="saveSectionsBtn" onclick="saveSections()" style="display:none;">Save Sections</button>
+                            <button class="button secondary" id="previewSectionsBtn" onclick="previewSections()" style="display:none;">Check Against Data</button>
+                        </div>
+                    </div>
+                    <div id="sectionPreview"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+        var detectedPlaceholders = [];
+        var draftSections = [];
+        var editingTemplateId = '';
+        var loadedTemplates = [];
+
+        function showAlert(message, type) {
+            var host = document.getElementById('alertHost');
+            host.innerHTML = '<div class="alert ' + type + '">' + escapeHtml(message) + '</div>';
+            setTimeout(function() { host.innerHTML = ''; }, 5000);
+        }
+
+        function loadTemplates() {
+            document.getElementById('templateList').innerHTML = '<div class="spinner">Loading templates…</div>';
+            google.script.run
+                .withSuccessHandler(renderTemplates)
+                .withFailureHandler(function(err) {
+                    showAlert('Error loading templates: ' + err.message, 'error');
+                    document.getElementById('templateList').innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><div>Could not load templates</div></div>';
+                })
+                .getAllTemplates();
+        }
+
+        function renderTemplates(templates) {
+            loadedTemplates = templates || [];
+            var container = document.getElementById('templateList');
+            if (!templates || templates.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="icon">📝</div><div>No templates yet</div><div style="font-size:12px;margin-top:8px;">Create one using the form on the right</div></div>';
+                return;
+            }
+            var html = '';
+            templates.forEach(function(t) {
+                var used = t.usageCount ? ('Used ' + Number(t.usageCount) + '×') : 'Never used';
+                var sectionCount = (t.sections || []).length;
+                var sectionLabel = sectionCount
+                    ? (sectionCount + ' conditional section(s)')
+                    : 'No conditional sections';
+                var safeId = encodeURIComponent(String(t.id)).replace(/'/g, '%27');
+                html += '<div class="template-item">' +
+                    '<div class="template-info">' +
+                        '<div class="template-name">' + escapeHtml(t.name) + '<span class="template-type">' + escapeHtml(t.type) + '</span></div>' +
+                        '<div class="template-meta">' + escapeHtml(t.description || 'No description') + ' • ' + escapeHtml(used) + '</div>' +
+                        '<div class="template-meta">' + escapeHtml(sectionLabel) + '</div>' +
+                    '</div>' +
+                    '<button class="button secondary small" onclick="editSections(\'' + safeId + '\')">Sections</button>' +
+                    '<button class="button danger small" onclick="removeTemplate(\'' + safeId + '\')">Delete</button>' +
+                '</div>';
+            });
+            container.innerHTML = html;
+        }
+
+        /* ---------------- Conditional sections ---------------- */
+
+        function togglePlaceholderField() {
+            var behaviour = document.getElementById('secBehaviour').value;
+            document.getElementById('secPlaceholderGroup').style.display =
+                behaviour === 'placeholder' ? 'block' : 'none';
+        }
+
+        function renderSections() {
+            var host = document.getElementById('sectionList');
+            if (!draftSections.length) {
+                host.innerHTML = '<div class="template-meta" style="margin-bottom:12px;">No sections defined. Reports render exactly as the template is written.</div>';
+                return;
+            }
+            var html = '';
+            draftSections.forEach(function(section, index) {
+                var behaviour = section.emptyBehaviour === 'placeholder'
+                    ? 'keep and show: "' + section.placeholderText + '"'
+                    : 'omit the whole section';
+                var where = (section.sheetName ? section.sheetName + '!' : '') +
+                    (section.rangeNotation || 'all data');
+                html += '<div class="template-item">' +
+                    '<div class="template-info">' +
+                        '<div class="template-name">' + escapeHtml(section.name) + '</div>' +
+                        '<div class="template-meta">Range: ' + escapeHtml(where) + '</div>' +
+                        '<div class="template-meta">' +
+                            escapeHtml(section.conditional ? ('When empty: ' + behaviour) : 'Always rendered') +
+                        '</div>' +
+                    '</div>' +
+                    '<button class="button danger small" onclick="removeSection(' + index + ')">Remove</button>' +
+                '</div>';
+            });
+            host.innerHTML = html;
+        }
+
+        function addSection() {
+            var name = document.getElementById('secName').value.trim();
+            if (!name) { showAlert('Give the section a name first', 'error'); return; }
+            if (/[{}]/.test(name)) { showAlert('Use the plain name only, without the {{ }} markers', 'error'); return; }
+
+            draftSections.push({
+                name: name,
+                sheetName: document.getElementById('secSheet').value.trim(),
+                rangeNotation: document.getElementById('secRange').value.trim(),
+                hasHeader: document.getElementById('secHasHeader').value === 'yes',
+                conditional: document.getElementById('secConditional').value === 'yes',
+                emptyBehaviour: document.getElementById('secBehaviour').value,
+                placeholderText: document.getElementById('secPlaceholder').value.trim()
+            });
+
+            document.getElementById('secName').value = '';
+            document.getElementById('secSheet').value = '';
+            document.getElementById('secRange').value = '';
+            document.getElementById('secPlaceholder').value = '';
+            renderSections();
+        }
+
+        function removeSection(index) {
+            draftSections.splice(index, 1);
+            renderSections();
+        }
+
+        function stopEditingSections() {
+            editingTemplateId = '';
+            draftSections = [];
+            document.getElementById('sectionsTitle').textContent = 'Conditional Sections — new template';
+            document.getElementById('saveSectionsBtn').style.display = 'none';
+            document.getElementById('previewSectionsBtn').style.display = 'none';
+            document.getElementById('sectionPreview').innerHTML = '';
+            renderSections();
+        }
+
+        function editSections(encodedId) {
+            var id = decodeURIComponent(encodedId);
+            var template = loadedTemplates.filter(function(t) { return t.id === id; })[0];
+            if (!template) { showAlert('That template is no longer loaded. Refresh the list.', 'error'); return; }
+            editingTemplateId = id;
+            draftSections = (template.sections || []).slice();
+            document.getElementById('sectionsTitle').textContent = 'Conditional Sections — ' + template.name;
+            document.getElementById('saveSectionsBtn').style.display = 'inline-flex';
+            document.getElementById('previewSectionsBtn').style.display = 'inline-flex';
+            document.getElementById('sectionPreview').innerHTML = '';
+            renderSections();
+        }
+
+        function saveSections() {
+            if (!editingTemplateId) { showAlert('Pick a template to edit first', 'error'); return; }
+            var btn = document.getElementById('saveSectionsBtn');
+            btn.disabled = true;
+            btn.textContent = 'Saving…';
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    btn.disabled = false;
+                    btn.textContent = 'Save Sections';
+                    if (result && result.success) {
+                        draftSections = result.sections || [];
+                        showAlert('Sections saved', 'success');
+                        renderSections();
+                        loadTemplates();
+                    } else {
+                        showAlert('Save failed: ' + ((result && result.error) || 'unknown error'), 'error');
+                    }
+                })
+                .withFailureHandler(function(err) {
+                    btn.disabled = false;
+                    btn.textContent = 'Save Sections';
+                    showAlert('Save failed: ' + err.message, 'error');
+                })
+                .updateTemplateSections(editingTemplateId, draftSections);
+        }
+
+        function previewSections() {
+            if (!editingTemplateId) { showAlert('Pick a template to check first', 'error'); return; }
+            var host = document.getElementById('sectionPreview');
+            host.innerHTML = '<div class="spinner">Reading the section ranges…</div>';
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (!result || !result.success) {
+                        host.innerHTML = '<div class="alert error">' +
+                            escapeHtml('Could not check the sections: ' + ((result && result.error) || 'unknown error')) +
+                            '</div>';
+                        return;
+                    }
+                    if (!result.sections.length) {
+                        host.innerHTML = '<div class="template-meta">No saved sections to check.</div>';
+                        return;
+                    }
+                    var html = '';
+                    result.sections.forEach(function(section) {
+                        html += '<div class="template-meta">• ' + escapeHtml(section.name) + ' — ' +
+                            escapeHtml(section.reason) + '</div>';
+                    });
+                    host.innerHTML = html;
+                })
+                .withFailureHandler(function(err) {
+                    host.innerHTML = '<div class="alert error">' +
+                        escapeHtml('Could not check the sections: ' + err.message) + '</div>';
+                })
+                .previewTemplateSections(editingTemplateId);
+        }
+
+        function removeTemplate(encodedId) {
+            var id = decodeURIComponent(encodedId);
+            if (!confirm('Delete this template? This cannot be undone.')) return;
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result && result.success) {
+                        showAlert('Template deleted', 'success');
+                        loadTemplates();
+                    } else {
+                        showAlert('Delete failed: ' + ((result && result.error) || 'unknown error'), 'error');
+                    }
+                })
+                .withFailureHandler(function(err) { showAlert('Delete failed: ' + err.message, 'error'); })
+                .deleteReportTemplate(id);
+        }
+
+        function detectPlaceholders() {
+            var sourceId = document.getElementById('tplSourceId').value.trim();
+            var type = document.getElementById('tplType').value;
+            if (!sourceId) { showAlert('Enter the template document ID first', 'error'); return; }
+            var btn = document.getElementById('detectBtn');
+            btn.disabled = true;
+            btn.textContent = 'Detecting…';
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    btn.disabled = false;
+                    btn.textContent = 'Detect Placeholders';
+                    if (result && result.success) {
+                        detectedPlaceholders = result.placeholders || [];
+                        var chips = document.getElementById('placeholderChips');
+                        if (detectedPlaceholders.length === 0) {
+                            chips.innerHTML = '<span class="template-meta">No {{placeholders}} found in the document.</span>';
+                        } else {
+                            chips.innerHTML = detectedPlaceholders.map(function(p) {
+                                return '<span class="placeholder-chip">' + escapeHtml(p) + '</span>';
+                            }).join('');
+                        }
+                        document.getElementById('placeholderResult').style.display = 'block';
+                    } else {
+                        showAlert('Could not read document: ' + ((result && result.error) || 'unknown error'), 'error');
+                    }
+                })
+                .withFailureHandler(function(err) {
+                    btn.disabled = false;
+                    btn.textContent = 'Detect Placeholders';
+                    showAlert('Could not read document: ' + err.message, 'error');
+                })
+                .extractPlaceholders(sourceId, type);
+        }
+
+        function saveTemplate() {
+            var config = {
+                name: document.getElementById('tplName').value.trim(),
+                description: document.getElementById('tplDesc').value.trim(),
+                type: document.getElementById('tplType').value,
+                sourceId: document.getElementById('tplSourceId').value.trim(),
+                placeholders: detectedPlaceholders,
+                sections: editingTemplateId ? [] : draftSections
+            };
+            if (!config.name) { showAlert('Template name is required', 'error'); return; }
+            if (!config.sourceId) { showAlert('Template document ID is required', 'error'); return; }
+            var btn = document.getElementById('saveBtn');
+            btn.disabled = true;
+            btn.textContent = 'Saving…';
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    btn.disabled = false;
+                    btn.textContent = 'Save Template';
+                    if (result && result.success) {
+                        showAlert('Template saved', 'success');
+                        document.getElementById('tplName').value = '';
+                        document.getElementById('tplDesc').value = '';
+                        document.getElementById('tplSourceId').value = '';
+                        document.getElementById('placeholderResult').style.display = 'none';
+                        detectedPlaceholders = [];
+                        draftSections = [];
+                        renderSections();
+                        loadTemplates();
+                    } else {
+                        showAlert('Save failed: ' + ((result && result.error) || 'unknown error'), 'error');
+                    }
+                })
+                .withFailureHandler(function(err) {
+                    btn.disabled = false;
+                    btn.textContent = 'Save Template';
+                    showAlert('Save failed: ' + err.message, 'error');
+                })
+                .createReportTemplate(config);
+        }
+
+        renderSections();
+        loadTemplates();
+    </script>
+</body>
+</html>

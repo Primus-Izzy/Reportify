@@ -536,15 +536,12 @@
                 <span class="icon">📋</span>
                 <span>History</span>
             </a>
-            <a href="#" class="quick-action" onclick="openScheduler()">
-                <span class="icon">⏰</span>
-                <span>Schedule</span>
-            </a>
         </div>
 
         <!-- Navigation Tabs -->
         <div class="tabs">
             <button class="tab active" onclick="switchTab('generate')">Generate</button>
+            <button class="tab" onclick="switchTab('schedule')">Schedule</button>
             <button class="tab" onclick="switchTab('analytics')">Analytics</button>
         </div>
 
@@ -558,7 +555,7 @@
                 </div>
                 <div class="section-content">
                     <div class="form-group">
-                        <label>Data Range</label>
+                        <label for="dataRange">Data Range</label>
                         <div class="range-input">
                             <input type="text" id="dataRange" placeholder="A1:E100 or leave empty for all data">
                             <button class="button secondary" onclick="loadSpecificRange()">Load Range</button>
@@ -608,7 +605,7 @@
                 </div>
                 <div class="section-content">
                     <div class="form-group">
-                        <label>Batch Size (Max reports to generate)</label>
+                        <label for="batchSize">Batch Size (Max reports to generate)</label>
                         <select id="batchSize">
                             <option value="10">10 reports</option>
                             <option value="25" selected>25 reports</option>
@@ -631,11 +628,16 @@
                     <div class="email-config" id="emailConfig" style="display: none;">
                         <h4>📧 Email Settings</h4>
                         <div class="form-group">
-                            <label>Email Subject Template</label>
+                            <label for="emailRecipientColumn">Recipient Column</label>
+                            <input type="text" id="emailRecipientColumn" placeholder="Email">
+                            <div class="help-text">Header of the data column holding each recipient's address. Leave blank to auto-detect a column named "Email".</div>
+                        </div>
+                        <div class="form-group">
+                            <label for="emailSubject">Email Subject Template</label>
                             <input type="text" id="emailSubject" placeholder="Report for {{client_name}}" value="Your Report is Ready">
                         </div>
                         <div class="form-group">
-                            <label>Email Body</label>
+                            <label for="emailBody">Email Body</label>
                             <textarea id="emailBody" rows="3" placeholder="Enter email message...">Hi,
 
 Please find your personalized report attached.
@@ -686,6 +688,149 @@ Best regards</textarea>
                         • Test with a small batch size initially<br>
                         • Use placeholders in templates like {{column_name}}<br>
                         • Generated reports are saved to your Google Drive
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Schedule Tab Content -->
+        <div class="tab-content" id="scheduleTab">
+            <!-- Live trigger state -->
+            <div class="section">
+                <div class="section-header">
+                    <span>⏱️ Schedule Status</span>
+                    <button class="button secondary" onclick="refreshSchedule()">Refresh</button>
+                </div>
+                <div class="section-content">
+                    <div id="scheduleStatus" class="data-info">Reading the project's triggers…</div>
+                    <div class="help-text" id="scheduleTiming"></div>
+                </div>
+            </div>
+
+            <!-- Schedule settings -->
+            <div class="section">
+                <div class="section-header">
+                    <span>🛠️ Schedule Settings</span>
+                </div>
+                <div class="section-content">
+                    <div class="form-group">
+                        <label for="scheduleTemplate">Template to run</label>
+                        <select id="scheduleTemplate"></select>
+                        <div class="help-text">Create templates in Template Manager first.</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="scheduleSheet">Data sheet</label>
+                        <select id="scheduleSheet"></select>
+                        <div class="help-text">A scheduled run has no "current" sheet, so name the one to read.</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="scheduleRange">Data range (optional)</label>
+                        <input type="text" id="scheduleRange" placeholder="A1:E100">
+                        <div class="help-text">Leave empty to use all data on that sheet.</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="scheduleFrequency">Frequency</label>
+                        <select id="scheduleFrequency" onchange="updateFrequencyFields()">
+                            <option value="daily">Daily</option>
+                            <option value="weekly">Weekly</option>
+                            <option value="monthly">Monthly</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="weekDayGroup" style="display: none;">
+                        <label for="scheduleWeekDay">Day of the week</label>
+                        <select id="scheduleWeekDay"></select>
+                    </div>
+
+                    <div class="form-group" id="monthDayGroup" style="display: none;">
+                        <label for="scheduleMonthDay">Day of the month</label>
+                        <select id="scheduleMonthDay"></select>
+                        <div class="help-text">1–28 only, so the run happens in every month.</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="scheduleHour">Hour</label>
+                        <select id="scheduleHour"></select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="scheduleTimezone">Timezone the schedule runs in</label>
+                        <select id="scheduleTimezone"></select>
+                        <div class="help-text" id="timezoneHelp"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="scheduleDateFormat">Date format for the run log</label>
+                        <select id="scheduleDateFormat"></select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="scheduleBatchSize">Reports per run (maximum)</label>
+                        <input type="number" id="scheduleBatchSize" min="1" max="50" step="1" value="25">
+                    </div>
+
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="scheduleEmail">
+                        <label for="scheduleEmail">Email each report to its own row's address</label>
+                    </div>
+
+                    <div class="email-config" id="scheduleEmailConfig" style="display: none;">
+                        <h4>📧 Scheduled email</h4>
+                        <div class="form-group">
+                            <label for="scheduleEmailColumn">Recipient column</label>
+                            <input type="text" id="scheduleEmailColumn" placeholder="Email">
+                            <div class="help-text">Leave blank to auto-detect a column named "Email".</div>
+                        </div>
+                        <div class="form-group">
+                            <label for="scheduleEmailSubject">Email subject</label>
+                            <input type="text" id="scheduleEmailSubject" value="Your Report is Ready">
+                        </div>
+                        <div class="form-group">
+                            <label for="scheduleEmailBody">Email body</label>
+                            <textarea id="scheduleEmailBody" rows="3">Hi,
+
+Please find your personalized report attached.
+
+Best regards</textarea>
+                        </div>
+                    </div>
+
+                    <div class="button-group" style="margin-top: 16px;">
+                        <button class="button success" id="saveScheduleBtn" onclick="saveSchedule()">Save &amp; Enable</button>
+                        <button class="button danger" id="disableScheduleBtn" onclick="disableSchedule()">Disable</button>
+                    </div>
+
+                    <div class="help-text" style="margin-top: 12px;">
+                        ⏳ Runs happen on Apps Script time-driven triggers under your own Google
+                        account and count against your Apps Script quotas. Google fires them inside
+                        a window around the hour you pick, not at an exact minute.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Run log -->
+            <div class="section">
+                <div class="section-header">
+                    <span>📜 Run Log</span>
+                    <button class="button secondary" onclick="loadRunLog()">Refresh</button>
+                </div>
+                <div class="section-content">
+                    <div class="report-history" id="runLogList">
+                        <div class="empty-state">
+                            <div class="icon">📜</div>
+                            <div>No runs recorded yet</div>
+                        </div>
+                    </div>
+                    <div class="button-group" style="margin-top: 12px;">
+                        <button class="button secondary" onclick="openRunLogSheet()">Open Log Sheet</button>
+                        <button class="button danger" onclick="clearRunLog()">Clear Log</button>
+                    </div>
+                    <div class="help-text" style="margin-top: 8px;">
+                        Every run appends one row — generated, skipped (with the reason) or failed
+                        (with the error). Nothing is recorded as a success unless a report was produced.
                     </div>
                 </div>
             </div>
@@ -751,6 +896,7 @@ Best regards</textarea>
         let selectedTemplate = null;
         let templates = [];
         let generationInProgress = false;
+        let scheduleLoaded = false;
 
         // Initialize the sidebar
         document.addEventListener('DOMContentLoaded', function() {
@@ -769,6 +915,11 @@ Best regards</textarea>
             document.getElementById('emailReports').addEventListener('change', function() {
                 const emailConfig = document.getElementById('emailConfig');
                 emailConfig.style.display = this.checked ? 'block' : 'none';
+            });
+
+            // Scheduled email checkbox
+            document.getElementById('scheduleEmail').addEventListener('change', function() {
+                document.getElementById('scheduleEmailConfig').style.display = this.checked ? 'block' : 'none';
             });
 
             // Data range input
@@ -795,6 +946,9 @@ Best regards</textarea>
             // Refresh analytics if switching to analytics tab
             if (tabName === 'analytics') {
                 refreshAnalytics();
+            }
+            if (tabName === 'schedule' && !scheduleLoaded) {
+                refreshSchedule();
             }
         }
 
@@ -885,8 +1039,8 @@ Best regards</textarea>
                     <div class="template-info">
                         <div class="template-name">${escapeHtml(template.name)}</div>
                         <div class="template-meta">
-                            ${template.description || 'No description'}
-                            <span class="template-type">${template.type}</span>
+                            ${escapeHtml(template.description || 'No description')}
+                            <span class="template-type">${escapeHtml(template.type)}</span>
                         </div>
                     </div>
                 `;
@@ -1020,6 +1174,7 @@ Best regards</textarea>
 
             if (options.emailReports) {
                 options.emailConfig = {
+                    recipientColumn: document.getElementById('emailRecipientColumn').value.trim(),
                     subject: document.getElementById('emailSubject').value,
                     body: document.getElementById('emailBody').value
                 };
@@ -1034,10 +1189,17 @@ Best regards</textarea>
                     document.getElementById('generateBtn').disabled = false;
                     
                     if (result.success) {
-                        updateProgress(100, 'Reports generated successfully!');
+                        const failed = result.reportsFailed || 0;
+                        updateProgress(100, failed
+                            ? `Generated ${result.reportsGenerated}, ${failed} failed`
+                            : 'Reports generated successfully!');
                         displayGenerationResults(result);
-                        showAlert(`Successfully generated ${result.reportsGenerated} reports!`, 'success');
-                        
+                        showAlert(
+                            `Generated ${result.reportsGenerated} report(s)` +
+                            (failed ? `, ${failed} failed — see the list below.` : '.'),
+                            failed ? 'warning' : 'success');
+                        reportEmailSummary(result.emailSummary);
+
                         // Refresh analytics
                         setTimeout(refreshAnalytics, 1000);
                     } else {
@@ -1055,6 +1217,25 @@ Best regards</textarea>
                 .generateReports(selectedTemplate.id, dataRange, options);
         }
 
+        function reportEmailSummary(summary) {
+            if (!summary) return;
+
+            // showAlert replaces any existing alert, so report email results as one message.
+            const hasProblems = summary.failed > 0 || summary.skipped > 0;
+            let message = `Emailed ${summary.sent} report${summary.sent === 1 ? '' : 's'}`;
+            if (summary.recipientColumn) {
+                message += ` using the "${summary.recipientColumn}" column`;
+            }
+            message += '.';
+
+            if (hasProblems) {
+                message += ` ${summary.failed} failed, ${summary.skipped} skipped. ` +
+                    (summary.errors || []).slice(0, 5).join('; ');
+            }
+
+            showAlert(message, hasProblems ? 'error' : 'success');
+        }
+
         function updateProgress(percentage, text) {
             document.getElementById('progressFill').style.width = percentage + '%';
             document.getElementById('progressText').textContent = text;
@@ -1064,8 +1245,18 @@ Best regards</textarea>
             const resultsContainer = document.getElementById('reportResults');
             const resultsList = document.getElementById('resultsList');
             
+            let html = '';
+
+            if (result.sectionsOmitted && result.sectionsOmitted.length > 0) {
+                html += '<div class="alert warning" style="margin-bottom: 12px;"><span>⚠️</span><span>' +
+                    escapeHtml('Sections left out of every report: ' +
+                        result.sectionsOmitted.map(function(section) {
+                            return section.name + ' — ' + section.reason;
+                        }).join('; ')) +
+                    '</span></div>';
+            }
+
             if (result.reports && result.reports.length > 0) {
-                let html = '';
                 result.reports.forEach((report, index) => {
                     if (report.success) {
                         html += `
@@ -1073,7 +1264,7 @@ Best regards</textarea>
                                 <div class="history-info">
                                     <div class="history-title">${escapeHtml(report.reportName)}</div>
                                     <div class="history-meta">
-                                        <a href="${report.reportUrl}" target="_blank">Open Report</a>
+                                        <a href="${safeUrl(report.reportUrl)}" target="_blank" rel="noopener">Open Report</a>
                                     </div>
                                 </div>
                                 <div class="history-count">✓</div>
@@ -1091,7 +1282,9 @@ Best regards</textarea>
                         `;
                     }
                 });
-                
+            }
+
+            if (html) {
                 resultsList.innerHTML = html;
                 resultsContainer.classList.remove('hidden');
             }
@@ -1153,14 +1346,334 @@ Best regards</textarea>
                     <div class="history-item">
                         <div class="history-info">
                             <div class="history-title">${escapeHtml(activity.templateName)}</div>
-                            <div class="history-meta">${date} • Range: ${activity.dataRange || 'All data'}</div>
+                            <div class="history-meta">${date} • Range: ${escapeHtml(activity.dataRange || 'All data')}</div>
                         </div>
-                        <div class="history-count">${activity.reportCount}</div>
+                        <div class="history-count">${escapeHtml(activity.reportCount)}</div>
                     </div>
                 `;
             });
             
             activityContainer.innerHTML = html;
+        }
+
+        /* ---------------- Scheduling ---------------- */
+
+        function refreshSchedule() {
+            document.getElementById('scheduleStatus').textContent = "Reading the project's triggers…";
+            google.script.run
+                .withSuccessHandler(function(data) {
+                    if (!data || !data.success) {
+                        document.getElementById('scheduleStatus').textContent =
+                            'Could not read the schedule: ' + ((data && data.error) || 'unknown error');
+                        return;
+                    }
+                    scheduleLoaded = true;
+                    populateScheduleForm(data);
+                    renderScheduleStatus(data.status);
+                    loadRunLog();
+                })
+                .withFailureHandler(function(error) {
+                    document.getElementById('scheduleStatus').textContent =
+                        'Could not read the schedule: ' + error.message;
+                })
+                .getScheduleSetupData();
+        }
+
+        function fillSelect(id, values, selected, labelFor) {
+            const select = document.getElementById(id);
+            let html = '';
+            values.forEach(function(value) {
+                const label = labelFor ? labelFor(value) : value;
+                const isSelected = String(value) === String(selected) ? ' selected' : '';
+                html += '<option value="' + escapeHtml(value) + '"' + isSelected + '>' + escapeHtml(label) + '</option>';
+            });
+            select.innerHTML = html;
+        }
+
+        function populateScheduleForm(data) {
+            const config = (data.status && data.status.config) || {};
+
+            // Templates
+            const templateSelect = document.getElementById('scheduleTemplate');
+            if (!data.templates || data.templates.length === 0) {
+                templateSelect.innerHTML = '<option value="">No templates saved yet</option>';
+            } else {
+                let html = '';
+                data.templates.forEach(function(template) {
+                    const isSelected = template.id === config.templateId ? ' selected' : '';
+                    html += '<option value="' + escapeHtml(template.id) + '"' + isSelected + '>' +
+                        escapeHtml(template.name) + ' (' + escapeHtml(template.type) + ')</option>';
+                });
+                templateSelect.innerHTML = html;
+            }
+
+            // Sheets
+            const sheetNames = (data.sheets && data.sheets.names) || [];
+            const activeSheet = (data.sheets && data.sheets.active) || '';
+            fillSelect('scheduleSheet', sheetNames, config.sheetName || activeSheet);
+
+            // Timezones
+            const timezones = (data.timezones && data.timezones.zones) || [];
+            const chosenZone = config.timezone || (data.timezones && data.timezones.defaultTimezone) || '';
+            fillSelect('scheduleTimezone', timezones, chosenZone);
+
+            const scriptTz = (data.timezones && data.timezones.scriptTimezone) || '';
+            const sheetTz = (data.timezones && data.timezones.spreadsheetTimezone) || '';
+            document.getElementById('timezoneHelp').textContent =
+                'Runs are scheduled in this zone. Your script zone is ' + scriptTz +
+                (sheetTz ? '; this spreadsheet uses ' + sheetTz + '.' : '.');
+
+            // Week days, month days, hours
+            fillSelect('scheduleWeekDay', data.weekDays || [], config.weekDay || 'MONDAY');
+
+            const monthDays = [];
+            for (let d = 1; d <= 28; d++) monthDays.push(d);
+            fillSelect('scheduleMonthDay', monthDays, config.monthDay || 1);
+
+            const hours = [];
+            for (let h = 0; h < 24; h++) hours.push(h);
+            fillSelect('scheduleHour', hours, typeof config.hour === 'number' ? config.hour : 9, function(h) {
+                return (h < 10 ? '0' + h : h) + ':00';
+            });
+
+            // Date formats
+            const formats = data.dateFormats || [];
+            const formatSelect = document.getElementById('scheduleDateFormat');
+            let formatHtml = '';
+            formats.forEach(function(format) {
+                const isSelected = format.key === (config.dateFormat || 'iso') ? ' selected' : '';
+                formatHtml += '<option value="' + escapeHtml(format.key) + '"' + isSelected + '>' +
+                    escapeHtml(format.pattern) + '</option>';
+            });
+            formatSelect.innerHTML = formatHtml;
+
+            document.getElementById('scheduleFrequency').value = config.frequency || 'daily';
+            document.getElementById('scheduleRange').value = config.dataRange || '';
+            document.getElementById('scheduleBatchSize').value =
+                config.batchSize || data.maxBatchSize || 25;
+            document.getElementById('scheduleBatchSize').max = data.maxBatchSize || 50;
+
+            const emailOn = !!config.emailReports;
+            document.getElementById('scheduleEmail').checked = emailOn;
+            document.getElementById('scheduleEmailConfig').style.display = emailOn ? 'block' : 'none';
+            if (config.emailConfig) {
+                document.getElementById('scheduleEmailColumn').value = config.emailConfig.recipientColumn || '';
+                if (config.emailConfig.subject) {
+                    document.getElementById('scheduleEmailSubject').value = config.emailConfig.subject;
+                }
+                if (config.emailConfig.body) {
+                    document.getElementById('scheduleEmailBody').value = config.emailConfig.body;
+                }
+            }
+
+            updateFrequencyFields();
+        }
+
+        function updateFrequencyFields() {
+            const frequency = document.getElementById('scheduleFrequency').value;
+            document.getElementById('weekDayGroup').style.display = frequency === 'weekly' ? 'block' : 'none';
+            document.getElementById('monthDayGroup').style.display = frequency === 'monthly' ? 'block' : 'none';
+        }
+
+        function renderScheduleStatus(status) {
+            const host = document.getElementById('scheduleStatus');
+            if (!status || !status.success) {
+                host.textContent = 'Could not read the schedule: ' + ((status && status.error) || 'unknown error');
+                document.getElementById('scheduleTiming').textContent = '';
+                return;
+            }
+
+            let html = '<div><strong>State:</strong> ' + escapeHtml(scheduleStateLabel(status.state)) + '</div>';
+            html += '<div>' + escapeHtml(status.message) + '</div>';
+            if (status.description) {
+                html += '<div><strong>Schedule:</strong> ' + escapeHtml(status.description) + '</div>';
+            }
+            if (status.templateName) {
+                html += '<div><strong>Template:</strong> ' + escapeHtml(status.templateName) + '</div>';
+            }
+            if (status.nextRun) {
+                html += '<div><strong>Next due:</strong> ' + escapeHtml(status.nextRun) + '</div>';
+            }
+            html += '<div><strong>Triggers found:</strong> ' + escapeHtml(status.triggerCount) + '</div>';
+            if (status.triggerIds && status.triggerIds.length) {
+                html += '<div><strong>Trigger id:</strong> ' + escapeHtml(status.triggerIds.join(', ')) + '</div>';
+            }
+            html += '<div><strong>Handler:</strong> ' + escapeHtml(status.handler) + '()</div>';
+            host.innerHTML = html;
+
+            document.getElementById('scheduleTiming').textContent = status.timingNote || '';
+        }
+
+        function scheduleStateLabel(state) {
+            const labels = {
+                none: 'Not scheduled',
+                active: 'Installed and active',
+                'active-duplicate': 'Active, but duplicated',
+                'config-without-trigger': 'Saved settings with no trigger — nothing will run',
+                'trigger-without-config': 'Trigger with no saved settings',
+                unknown: 'Unknown'
+            };
+            return labels[state] || String(state);
+        }
+
+        function saveSchedule() {
+            const templateId = document.getElementById('scheduleTemplate').value;
+            if (!templateId) {
+                showAlert('Create a template before scheduling a run', 'error');
+                return;
+            }
+
+            const config = {
+                templateId: templateId,
+                sheetName: document.getElementById('scheduleSheet').value,
+                dataRange: document.getElementById('scheduleRange').value.trim(),
+                frequency: document.getElementById('scheduleFrequency').value,
+                weekDay: document.getElementById('scheduleWeekDay').value,
+                monthDay: document.getElementById('scheduleMonthDay').value,
+                hour: document.getElementById('scheduleHour').value,
+                timezone: document.getElementById('scheduleTimezone').value,
+                dateFormat: document.getElementById('scheduleDateFormat').value,
+                batchSize: document.getElementById('scheduleBatchSize').value,
+                emailReports: document.getElementById('scheduleEmail').checked
+            };
+
+            if (config.emailReports) {
+                config.emailConfig = {
+                    recipientColumn: document.getElementById('scheduleEmailColumn').value.trim(),
+                    subject: document.getElementById('scheduleEmailSubject').value,
+                    body: document.getElementById('scheduleEmailBody').value
+                };
+            }
+
+            const button = document.getElementById('saveScheduleBtn');
+            button.disabled = true;
+            button.textContent = 'Saving…';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    button.disabled = false;
+                    button.textContent = 'Save & Enable';
+                    if (result && result.success) {
+                        renderScheduleStatus(result.status);
+                        const replaced = result.replacedTriggers
+                            ? ' Replaced ' + result.replacedTriggers + ' existing trigger(s).'
+                            : '';
+                        showAlert('Schedule installed: ' + result.description + '.' + replaced, 'success');
+                    } else {
+                        showAlert('Could not save the schedule: ' + ((result && result.error) || 'unknown error'), 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    button.disabled = false;
+                    button.textContent = 'Save & Enable';
+                    showAlert('Could not save the schedule: ' + error.message, 'error');
+                })
+                .createReportSchedule(config);
+        }
+
+        function disableSchedule() {
+            if (!confirm('Delete the Reportify trigger and forget these schedule settings?')) return;
+
+            const button = document.getElementById('disableScheduleBtn');
+            button.disabled = true;
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    button.disabled = false;
+                    if (result && result.success) {
+                        renderScheduleStatus(result.status);
+                        showAlert('Schedule disabled. Removed ' + result.removedTriggers + ' trigger(s).', 'success');
+                    } else {
+                        showAlert('Could not disable the schedule: ' + ((result && result.error) || 'unknown error'), 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    button.disabled = false;
+                    showAlert('Could not disable the schedule: ' + error.message, 'error');
+                })
+                .disableReportSchedule();
+        }
+
+        function loadRunLog() {
+            google.script.run
+                .withSuccessHandler(renderRunLog)
+                .withFailureHandler(function(error) {
+                    document.getElementById('runLogList').innerHTML =
+                        '<div class="empty-state"><div class="icon">⚠️</div><div>' +
+                        escapeHtml('Could not read the run log: ' + error.message) + '</div></div>';
+                })
+                .getScheduleRunLog(20);
+        }
+
+        function renderRunLog(log) {
+            const host = document.getElementById('runLogList');
+
+            if (!log || !log.success) {
+                host.innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><div>' +
+                    escapeHtml('Could not read the run log: ' + ((log && log.error) || 'unknown error')) +
+                    '</div></div>';
+                return;
+            }
+
+            if (!log.entries || log.entries.length === 0) {
+                host.innerHTML = '<div class="empty-state"><div class="icon">📜</div>' +
+                    '<div>No runs recorded yet</div>' +
+                    '<div style="font-size: 12px; margin-top: 8px;">Rows appear in "' +
+                    escapeHtml(log.sheetName) + '" after the first run</div></div>';
+                return;
+            }
+
+            let html = '';
+            log.entries.forEach(function(entry) {
+                const outcome = String(entry.outcome || '');
+                const colour = /fail/i.test(outcome) ? '#d93025'
+                    : (/skip/i.test(outcome) ? '#e8710a' : '#137333');
+                html += '<div class="history-item">' +
+                    '<div class="history-info">' +
+                        '<div class="history-title" style="color: ' + colour + ';">' +
+                            escapeHtml(outcome) + '</div>' +
+                        '<div class="history-meta">' + escapeHtml(entry.at) + ' ' +
+                            escapeHtml(entry.timezone) + '</div>' +
+                        '<div class="history-meta">' + escapeHtml(entry.source) + '</div>' +
+                        (entry.detail ? '<div class="history-meta">' + escapeHtml(entry.detail) + '</div>' : '') +
+                        (entry.produced ? '<div class="history-meta">Produced: ' + escapeHtml(entry.produced) + '</div>' : '') +
+                        (entry.sectionsOmitted ? '<div class="history-meta">Sections omitted: ' + escapeHtml(entry.sectionsOmitted) + '</div>' : '') +
+                        (entry.error ? '<div class="history-meta" style="color: #d93025;">' + escapeHtml(entry.error) + '</div>' : '') +
+                    '</div>' +
+                '</div>';
+            });
+            host.innerHTML = html;
+        }
+
+        function openRunLogSheet() {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result && result.success) {
+                        showAlert('Opened the "' + result.sheetName + '" sheet', 'info');
+                    } else {
+                        showAlert('Could not open the log sheet: ' + ((result && result.error) || 'unknown error'), 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    showAlert('Could not open the log sheet: ' + error.message, 'error');
+                })
+                .openRunLog();
+        }
+
+        function clearRunLog() {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result && result.success) {
+                        showAlert(result.message || 'Run log cleared', 'success');
+                        loadRunLog();
+                    } else {
+                        showAlert((result && result.error) || 'Could not clear the run log', 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    showAlert('Could not clear the run log: ' + error.message, 'error');
+                })
+                .clearScheduleRunLog();
         }
 
         // Template Manager Integration
@@ -1170,10 +1683,6 @@ Best regards</textarea>
 
         function openReportHistory() {
             google.script.run.openReportHistory();
-        }
-
-        function openScheduler() {
-            google.script.run.openScheduler();
         }
 
         function showAlert(message, type) {
@@ -1208,9 +1717,14 @@ Best regards</textarea>
         }
 
         function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
+      return String(text == null ? '' : text).replace(/[&<>"']/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+        function safeUrl(u) {
+            u = String(u == null ? '' : u);
+            return /^https:\/\//i.test(u) ? escapeHtml(u) : '#';
         }
     </script>
 </body>

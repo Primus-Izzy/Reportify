@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <title>Reportify Settings</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #202124;
+            background-color: #fafafa;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4285f4 0%, #34a853 100%);
+            color: white;
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .header h1 { font-size: 18px; font-weight: 500; }
+
+        .container { padding: 16px; }
+
+        .section {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .section-header {
+            background: #f8f9fa;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e0e0e0;
+            font-weight: 500;
+        }
+
+        .section-content { padding: 16px; }
+
+        .form-group { margin-bottom: 16px; }
+        .form-group:last-child { margin-bottom: 0; }
+
+        label { display: block; margin-bottom: 6px; font-weight: 500; color: #3c4043; }
+
+        input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dadce0;
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: inherit;
+            background: white;
+        }
+
+        input:focus { outline: none; border-color: #1a73e8; box-shadow: 0 0 0 1px #1a73e8; }
+
+        .hint { font-size: 12px; color: #5f6368; margin-top: 4px; }
+
+        .button {
+            background: #1a73e8;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            min-height: 36px;
+        }
+
+        .button:hover { background: #1557b0; }
+        .button:disabled { background: #f1f3f4; color: #5f6368; cursor: not-allowed; }
+
+        .alert { padding: 10px 14px; border-radius: 4px; margin-bottom: 12px; font-size: 13px; }
+        .alert.success { background: #e6f4ea; color: #137333; }
+        .alert.error { background: #fce8e6; color: #d93025; }
+
+        .spinner { color: #5f6368; font-size: 13px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>⚙️ Reportify Settings</h1>
+    </div>
+
+    <div class="container">
+        <div id="alertHost"></div>
+
+        <div class="section">
+            <div class="section-header">Report Generation</div>
+            <div class="section-content">
+                <div class="form-group">
+                    <label for="defaultBatchSize">Default batch size</label>
+                    <input type="number" id="defaultBatchSize" min="1" max="50" step="1" disabled>
+                    <div class="hint">Maximum number of reports generated per run when no explicit batch size is chosen (1–50). Stored with this spreadsheet.</div>
+                </div>
+                <div class="form-group">
+                    <button class="button" id="saveBtn" onclick="saveSettings()" disabled>Save Settings</button>
+                    <span class="spinner" id="status">Loading current settings…</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+        function showAlert(message, type) {
+            var host = document.getElementById('alertHost');
+            host.innerHTML = '<div class="alert ' + type + '">' + escapeHtml(message) + '</div>';
+            setTimeout(function() { host.innerHTML = ''; }, 5000);
+        }
+
+        function loadSettings() {
+            google.script.run
+                .withSuccessHandler(function(settings) {
+                    document.getElementById('defaultBatchSize').value = Number(settings.defaultBatchSize) || 25;
+                    document.getElementById('defaultBatchSize').disabled = false;
+                    document.getElementById('saveBtn').disabled = false;
+                    document.getElementById('status').textContent = '';
+                })
+                .withFailureHandler(function(err) {
+                    document.getElementById('status').textContent = '';
+                    showAlert('Could not load settings: ' + err.message, 'error');
+                })
+                .getUserSettings();
+        }
+
+        function saveSettings() {
+            var batch = parseInt(document.getElementById('defaultBatchSize').value, 10);
+            if (isNaN(batch) || batch < 1 || batch > 50) {
+                showAlert('Default batch size must be between 1 and 50', 'error');
+                return;
+            }
+            var btn = document.getElementById('saveBtn');
+            btn.disabled = true;
+            btn.textContent = 'Saving…';
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    btn.disabled = false;
+                    btn.textContent = 'Save Settings';
+                    if (result && result.success) {
+                        showAlert('Settings saved', 'success');
+                    } else {
+                        showAlert('Save failed: ' + ((result && result.error) || 'unknown error'), 'error');
+                    }
+                })
+                .withFailureHandler(function(err) {
+                    btn.disabled = false;
+                    btn.textContent = 'Save Settings';
+                    showAlert('Save failed: ' + err.message, 'error');
+                })
+                .updateUserSettings({ defaultBatchSize: batch });
+        }
+
+        loadSettings();
+    </script>
+</body>
+</html>
