@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.0 - 2026-12-09
+
+### Changed
+
+- **Reportify no longer asks for full access to your Google Drive.** It used the `drive` permission (which Google classes as restricted) and now uses `drive.file`: it works only with the template files you pick in Google's file picker and the files and folder it creates itself (the reports and the reports folder), and it cannot list or search the rest of your Drive. The other permissions are unchanged and no new permission was added.
+- The template file is now chosen in **Google's file picker**: in the Template Manager, click **Pick template file** and choose a Google Doc or Google Slides file. The picker opens inside the Template Manager, and the template's type (Doc or Slides) is taken from the picked file. Before saving, Reportify checks the file on the server: that it can open it, and that it is a Google Doc or Slides file of that type.
+- **Templates saved by 1.1.0** were added from a pasted ID or link, which `drive.file` does not cover. Generating from one, on demand or on a schedule, now stops before anything is created (no folder, no copy, no email) with the message: Reportify cannot open the template file of "name". Open Template Manager and click "Pick file again" for this template. Pick the file once and the template works as before, with its sections.
+- **Validate Setup** in the sidebar now checks the template file the way Generate does, so a template saved by 1.1.0 gets the same "Pick file again" message instead of passing.
+- A template file Reportify cannot open gets a plain message ("Reportify can only use template files you pick. Click Pick template file and choose it.") instead of Google's error.
+- A reports folder created by 1.1.0 may not open with `drive.file`. Reportify then creates a new folder with the same name and uses it from then on.
+
+### Added
+
+- **Pick file again** next to each saved template in the Template Manager (`updateTemplateSource`): it points the template at the file you pick, after the same checks as a new template, and refreshes its placeholders.
+- The file picker needs two script properties that the add-on's publisher sets once: `PICKER_API_KEY` (an API key for the Google Picker API) and `PICKER_APP_ID` (the Google Cloud project number). Until they are set, the Template Manager says that the file picker is not set up yet; everything else works either way, including generating from templates that were already picked. See "Set up the file picker (once, by the publisher)" in the README.
+
+### Removed
+
+- Pasting a template's Drive link or file ID. With `drive.file`, Google only lets Reportify open files you pick, so a pasted ID would fail. Use **Pick template file**.
+- The **Type** list of the Template Manager: the type comes from the picked file.
+
+Everything else is unchanged: placeholders, conditional sections, the batch size, the reports folder setting, PDF email, schedules and the run log, the history and the settings.
+
 ## 1.1.0 - 2026-12-08
 
 This version is built on the owner's August 2026 revision of Reportify (scheduling, conditional sections, run log, Template Manager, History and Settings dialogs) and compares to the original 1.0.0 below.

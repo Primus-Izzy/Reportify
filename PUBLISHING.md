@@ -7,7 +7,7 @@ per Google account; the rest once per add-on. Google's reference:
 [Configure the Marketplace SDK](https://developers.google.com/workspace/marketplace/enable-configure-sdk),
 [Create a store listing](https://developers.google.com/workspace/marketplace/create-listing).
 
-**OAuth verification needed:** yes, restricted-scope verification: besides the demo video, Google requires an independent third-party security assessment (paid, renewed every 12 months) because of `https://www.googleapis.com/auth/drive`.
+**OAuth verification needed:** yes, sensitive-scope verification (free; Google asks for a demo video and it typically takes up to about 10 days).
 Check the classification Google shows for each scope on the consent screen's Data Access page; it is authoritative.
 
 ## 1. Prepare your computer (once)
@@ -47,6 +47,7 @@ npm run deploy -- push
 (keep it; it is ignored by git). To try the add-on before publishing: `npm run deploy -- open`, then
 in the Apps Script editor **Deploy > Test deployments > Install**, open any spreadsheet and use
 **Extensions > Reportify**.
+The file picker works only after step 4, which sets it up.
 
 ## 4. Google Cloud project
 
@@ -55,6 +56,15 @@ in the Apps Script editor **Deploy > Test deployments > Install**, open any spre
    Publishing needs this *standard* project; the default one Apps Script creates cannot be used.
 2. In the Apps Script editor: **Project Settings > Google Cloud Platform (GCP) Project > Change
    project**, paste the project number, and confirm.
+3. The file picker. Reportify asks only for the files people pick with the Google Picker, so it needs
+   the Picker API and two script properties:
+   - **APIs & Services > Library**: enable **Google Picker API**.
+   - **APIs & Services > Credentials > Create credentials > API key**. Edit the key and, under
+     **API restrictions**, choose *Restrict key* and select only **Google Picker API**. This key is
+     sent to people's browsers with the picker, so it must not be able to call anything else.
+   - In the Apps Script editor: **Project Settings > Script properties > Add script property**, add
+     `PICKER_API_KEY` (the API key) and `PICKER_APP_ID` (the project number from step 1). Script
+     properties stay in your Apps Script project and are not part of this repository.
 
 ## 5. OAuth consent screen (Google Auth Platform)
 
@@ -70,16 +80,16 @@ In the Cloud console open **Google Auth Platform** (formerly *OAuth consent scre
 | Scope | What users see | Justification to paste |
 |---|---|---|
 | `https://www.googleapis.com/auth/spreadsheets.currentonly` | View and manage the spreadsheet you use the add-on in | Reads the data the user points at and the ranges of conditional sections, and writes the Reportify Run Log sheet, in the spreadsheet where the add-on is used. |
-| `https://www.googleapis.com/auth/script.container.ui` | Display and run third-party web content in prompts and sidebars inside Google applications | Shows the Reportify menu, the sidebar and the Template Manager, History and Settings dialogs inside Google Sheets. |
-| `https://www.googleapis.com/auth/documents` | See, edit, create, and delete your Google Docs documents | Opens the Google Docs template and the copies Reportify makes, and replaces the placeholders in the copies (body, header and footer). |
-| `https://www.googleapis.com/auth/presentations` | See, edit, create, and delete your Google Slides presentations | Opens the Google Slides template and the copies Reportify makes, and replaces the placeholders in the copies. |
-| `https://www.googleapis.com/auth/drive` | See, edit, create, and delete all of your Google Drive files | Copies the template file the user chooses by its ID, creates the reports folder and saves the copies in it, and exports a report to PDF for email. drive.file cannot be used because it only covers files the add-on created, not a template the user selects by ID. |
+| `https://www.googleapis.com/auth/script.container.ui` | Display and run third-party web content in prompts and sidebars inside Google applications | Shows the Reportify menu, the sidebar and the Template Manager (with Google's file picker), History and Settings dialogs inside Google Sheets. |
+| `https://www.googleapis.com/auth/documents` | See, edit, create, and delete your Google Docs documents | Opens the Google Docs template the user picked and the copies Reportify makes, and replaces the placeholders in the copies (body, header and footer). |
+| `https://www.googleapis.com/auth/presentations` | See, edit, create, and delete your Google Slides presentations | Opens the Google Slides template the user picked and the copies Reportify makes, and replaces the placeholders in the copies. |
+| `https://www.googleapis.com/auth/drive.file` | See, edit, create, and delete only the specific Google Drive files the add-on uses | Lets the add-on open only the Google Docs or Slides template files the user picks in Google's file picker in the Template Manager, and the files and folder it creates: it copies the picked template, creates the reports folder and saves the copies in it, and exports a report it created to PDF for email. It cannot list or search the user's Drive. The user's access token is passed to Google's picker in the Template Manager so that the picker can show the user's Drive; it is not stored or logged. |
 | `https://www.googleapis.com/auth/script.send_mail` | Send email as you | Sends the report PDFs with MailApp when the user ticks Email reports, only to the address in each row. It gives no access to the user's mailbox. |
 | `https://www.googleapis.com/auth/script.scriptapp` | Allow the add-on to run when you are not present (triggers) | Creates and removes the single time-driven trigger of a schedule (one per user and spreadsheet). |
 
 - **Verification**: submit the app for verification. Record a short screen video (unlisted YouTube
   link) that shows installing Reportify, the consent screen with the scopes above, and each feature
-  that uses them; Google then contacts you about the security assessment for the restricted scope(s).
+  that uses them.
   You can configure the Marketplace listing while verification is pending, but cannot publish until
   it is approved.
 
@@ -88,7 +98,7 @@ In the Cloud console open **Google Auth Platform** (formerly *OAuth consent scre
 1. **APIs & Services > Library**: enable **Google Workspace Marketplace SDK**.
 2. Create a version to publish:
    ```bash
-   npm run deploy -- release "Reportify 1.1.0"
+   npm run deploy -- release "Reportify 1.2.0"
    ```
    It prints the **Script ID** and **version number**.
 3. Marketplace SDK > **App Configuration**:
@@ -125,13 +135,13 @@ Conditional sections let a report drop a block (a Doc section or a slide) when a
 
 A daily, weekly or monthly schedule runs a template on a time-driven trigger in the time zone you choose, and every run is recorded in a Reportify Run Log sheet, including runs that were skipped or failed. A history of recent runs, simple analytics and settings for the default batch size and the Drive folder are included.
 
-Everything stays inside your Google account. Reportify calls no outside service, and email goes through Google.
+Everything stays inside your Google account. Reportify does not ask for access to your whole Drive: it works only with the template files you pick in Google's file picker and the reports and the folder it creates, and it cannot list or search the rest of your Drive. It uses no service outside Google, and email goes through Google.
 
 Features:
 - One Google Doc or Slides report per spreadsheet row, from a template with {{column}} placeholders
 - Placeholders ignore capitalisation and spacing; Docs body, header and footer are merged
 - Values appear as displayed in the sheet (dates, currency, zeros); blank rows are skipped
-- Template Manager: add a template by ID or link, detect placeholders, define sections, delete
+- Template Manager: pick the template file in Google's file picker, detect placeholders, define sections, delete
 - Conditional sections that drop out (or show your text) when their spreadsheet range is empty
 - Reports saved in a Drive folder you name; the folder is created once and reused
 - Optional PDF email to the address in each row, with a confirmation and a list of rows without an address
@@ -141,7 +151,7 @@ Features:
 
 How to use:
 1. Make a template in Google Docs or Slides and write placeholders such as {{Client}} and {{Amount}} that match the column headers in the first row of your data.
-2. Open Extensions > Reportify > Template Manager, paste the template's ID or link, click Detect Placeholders, name it and click Save Template.
+2. Open Extensions > Reportify > Template Manager, click Pick template file and choose the Doc or Slides file in Google's file picker, click Detect Placeholders, name the template and click Save Template.
 3. Open Extensions > Reportify > Open Report Builder, check the data range (empty means the whole sheet) and select the template.
 4. Click Validate Setup to see placeholders without a matching column, then choose the batch size, the Drive folder and email options.
 5. Click Generate Reports; links to the new reports appear in the list.

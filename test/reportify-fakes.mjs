@@ -136,9 +136,12 @@ const FAKES = String.raw`
   globalThis.DocumentApp = { openById: docView };
   globalThis.SlidesApp = { openById: deckView };
 
-  // Test helpers: create a template file in Drive and its content in the fake service.
+  // Test helpers: create a template file in Drive and its content in the fake service. The file is
+  // the user's own (made through the full DriveApp), so the drive.file model below never treats it
+  // as a file Reportify created: Reportify can open it only once it is picked.
+  function userDrive() { return globalThis.__fullDriveApp || DriveApp; }
   globalThis.__fakeDoc = function (name, paragraphs, header, footer) {
-    var file = DriveApp.createFile(name, 'doc', 'application/vnd.google-apps.document');
+    var file = userDrive().createFile(name, 'doc', 'application/vnd.google-apps.document');
     docs[file.getId()] = {
       body: container(paragraphs.map(paragraph)),
       header: header === undefined ? null : container([paragraph(header)]),
@@ -147,7 +150,7 @@ const FAKES = String.raw`
     return file.getId();
   };
   globalThis.__fakeDeck = function (name, slideTexts) {
-    var file = DriveApp.createFile(name, 'deck', 'application/vnd.google-apps.presentation');
+    var file = userDrive().createFile(name, 'deck', 'application/vnd.google-apps.presentation');
     decks[file.getId()] = { slides: slideTexts.map(slide) };
     return file.getId();
   };
@@ -201,6 +204,97 @@ export function createReportifyRuntime(src, options) {
     })();
   `);
   return rt;
+}
+
+/**
+ * Puts a model of the drive.file scope in front of the mock's DriveApp, which can open everything.
+ * getFileById/getFolderById open only files the user picked in Google's file picker (pick(ids)) and
+ * the files and folders the script created itself (createFolder, createFile, makeCopy); anything
+ * else fails with Drive's own message, as it does under drive.file. Calls that list or search Drive
+ * are refused and recorded (violations()). Every DriveApp call and every call on a file or folder
+ * is logged (calls(): ['DriveApp.getFileById', id], ['item.makeCopy', fileId], ...) so a test can
+ * check what Reportify asked of Drive and in which order. The template files the tests make
+ * (makeDoc/makeDeck) are the user's own files: Reportify can open them only once they are picked.
+ * DocumentApp and SlidesApp (the documents and presentations scopes) are not restricted.
+ * Adapted from FileFlow's restrictToPickedItems.
+ */
+export function restrictToPickedFiles(rt) {
+  rt.eval(`(function (full) {
+    var NO_ACCESS = 'No item with the given ID could be found. Or perhaps you do not have permission to access it.';
+    var LISTING = ['getRootFolder', 'getFiles', 'getFolders', 'searchFiles', 'searchFolders', 'getFilesByName', 'getFoldersByName',
+      'getFilesByType', 'getTrashedFiles', 'getTrashedFolders', 'continueFileIterator', 'continueFolderIterator'];
+    var allowed = {};
+    var violations = [];
+    var calls = [];
+    var targets = new WeakMap();
+    function refuse(where) {
+      violations.push(where);
+      throw new Error(where + ' lists or searches Drive, which the drive.file scope does not allow.');
+    }
+    function unwrap(value) { return value && targets.has(value) ? targets.get(value) : value; }
+    function describe(value) {
+      if (typeof value === 'string') return value;
+      if (value && targets.has(value)) return '[item ' + targets.get(value).getId() + ']';
+      try { return JSON.stringify(value) === undefined ? String(value) : JSON.stringify(value); } catch (e) { return String(value); }
+    }
+    function allow(item) { allowed[item.getId()] = true; return wrap(item); }
+    function iterator(it) {
+      return { hasNext: function () { return it.hasNext(); }, next: function () { return wrap(it.next()); } };
+    }
+    function wrap(item) {
+      var proxy = new Proxy(item, {
+        get: function (target, key) {
+          var value = target[key];
+          if (typeof value !== 'function') return value;
+          if (LISTING.indexOf(key) >= 0) return function () { refuse('Folder.' + String(key)); };
+          if (key === 'getId') return function () { return target.getId(); };
+          return function () {
+            calls.push(['item.' + String(key), target.getId()].concat(Array.prototype.map.call(arguments, describe)));
+            if (!allowed[target.getId()]) throw new Error(NO_ACCESS);
+            var result = value.apply(target, Array.prototype.map.call(arguments, unwrap));
+            if (key === 'createFolder' || key === 'createFile' || key === 'makeCopy') return allow(result);
+            if (key === 'getParents') return iterator(result);
+            return result === target ? proxy : result;
+          };
+        }
+      });
+      targets.set(proxy, item);
+      return proxy;
+    }
+    var app = new Proxy(full, {
+      get: function (target, key) {
+        var value = target[key];
+        if (typeof value !== 'function') return value;
+        if (LISTING.indexOf(key) >= 0) return function () { refuse('DriveApp.' + String(key)); };
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          calls.push(['DriveApp.' + String(key)].concat(args.map(describe)));
+          if (key === 'getFileById' || key === 'getFolderById') {
+            if (typeof args[0] !== 'string' || !allowed[args[0]]) throw new Error(NO_ACCESS);
+            return wrap(value.call(target, args[0]));
+          }
+          var result = value.apply(target, args.map(unwrap));
+          if (key === 'createFolder' || key === 'createFile') return allow(result);
+          return result;
+        };
+      }
+    });
+    globalThis.__fullDriveApp = full;
+    globalThis.__driveFile = {
+      pick: function (ids) { ids.forEach(function (id) { allowed[id] = true; }); },
+      revoke: function (ids) { ids.forEach(function (id) { delete allowed[id]; }); },
+      violations: violations,
+      calls: calls
+    };
+    DriveApp = app;
+  })(DriveApp)`);
+  return {
+    /** The user picks these files in Google's file picker: Reportify can open them from now on. */
+    pick: ids => rt.eval(`__driveFile.pick(${JSON.stringify(ids)})`),
+    revoke: ids => rt.eval(`__driveFile.revoke(${JSON.stringify(ids)})`),
+    violations: () => JSON.parse(rt.eval('JSON.stringify(__driveFile.violations)')),
+    calls: () => JSON.parse(rt.eval('JSON.stringify(__driveFile.calls)')),
+  };
 }
 
 export const docText = (rt, id) => rt.eval(`__docText(${JSON.stringify(id)})`);

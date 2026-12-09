@@ -1133,7 +1133,7 @@ Best regards</textarea>
 
             showAlert('Validating configuration...', 'info');
             
-            // Extract placeholders from template
+            // The template's placeholders, once the server has checked it can open the file as Generate does
             google.script.run
                 .withSuccessHandler(function(result) {
                     if (result.success) {
@@ -1146,7 +1146,7 @@ Best regards</textarea>
                     console.error('Error extracting placeholders:', error);
                     showAlert('Error validating template: ' + error.message, 'error');
                 })
-                .extractPlaceholders(selectedTemplate.sourceId, selectedTemplate.type);
+                .getTemplatePlaceholders(selectedTemplate.id);
         }
 
         function validatePlaceholders(placeholders) {

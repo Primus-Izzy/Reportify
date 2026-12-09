@@ -151,14 +151,32 @@
         .alert.info { background: #e8f0fe; color: #1a73e8; }
 
         .spinner { color: #5f6368; font-size: 13px; padding: 12px; text-align: center; }
+
+        [hidden] { display: none !important; }
+
+        .template-actions { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+
+        .picker-status {
+            padding: 10px 14px;
+            border-radius: 4px;
+            margin: 12px 16px 0 16px;
+            font-size: 13px;
+            word-break: break-word;
+        }
+        .picker-status.info { background: #e8f0fe; color: #1a73e8; }
+        .picker-status.error { background: #fce8e6; color: #d93025; }
+
+        .picked-file { margin-top: 8px; font-size: 13px; color: #202124; word-break: break-word; }
+        .picked-file.empty { color: #5f6368; }
     </style>
 </head>
-<body>
+<body data-dialog-width="<?= dialogWidth ?>" data-dialog-height="<?= dialogHeight ?>">
     <div class="header">
         <h1>📝 Template Manager</h1>
     </div>
 
     <div id="alertHost"></div>
+    <div id="pickerStatus" class="picker-status info" role="status" aria-live="polite" hidden></div>
 
     <div class="container">
         <div class="col">
@@ -188,16 +206,13 @@
                         <input type="text" id="tplDesc" placeholder="What this template is for">
                     </div>
                     <div class="form-group">
-                        <label for="tplType">Type</label>
-                        <select id="tplType">
-                            <option value="doc">Google Doc</option>
-                            <option value="slides">Google Slides</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="tplSourceId">Template document ID</label>
-                        <input type="text" id="tplSourceId" placeholder="Drive file ID of the template">
-                        <div class="hint">The ID from the document URL. Use {{Column Name}} placeholders in the document.</div>
+                        <label for="pickBtn">Template file</label>
+                        <button type="button" class="button secondary" id="pickBtn" onclick="pickTemplateFile()">Pick template file</button>
+                        <div class="picked-file empty" id="pickedFile">
+                            <span id="pickedName">No file picked yet</span>
+                            <span class="template-type" id="pickedType" hidden></span>
+                        </div>
+                        <div class="hint">Choose a Google Doc or Google Slides file in Google's file picker; the type is taken from the file. Picking gives Reportify access to that file only, not to the rest of your Drive. Use {{Column Name}} placeholders in it.</div>
                     </div>
                     <div class="form-group">
                         <div class="button-group">
@@ -286,6 +301,9 @@
         var draftSections = [];
         var editingTemplateId = '';
         var loadedTemplates = [];
+        var pickerLibrary = 'loading'; // Google's picker library: 'loading', 'ready' or 'failed'
+        var pickerRequest = null;      // the pick in progress: {purpose: 'new'} or {purpose: 'repick', templateId, templateName}
+        var pickedFile = null;         // the file picked for a new template: {id, name, type}, kept in memory only
 
         function showAlert(message, type) {
             var host = document.getElementById('alertHost');
@@ -325,11 +343,15 @@
                         '<div class="template-meta">' + escapeHtml(t.description || 'No description') + ' • ' + escapeHtml(used) + '</div>' +
                         '<div class="template-meta">' + escapeHtml(sectionLabel) + '</div>' +
                     '</div>' +
-                    '<button class="button secondary small" onclick="editSections(\'' + safeId + '\')">Sections</button>' +
-                    '<button class="button danger small" onclick="removeTemplate(\'' + safeId + '\')">Delete</button>' +
+                    '<div class="template-actions">' +
+                        '<button class="button secondary small repick-btn" title="Choose this template\'s Google Doc or Slides file again in Google\'s file picker" onclick="repickTemplate(\'' + safeId + '\')">Pick file again</button>' +
+                        '<button class="button secondary small" onclick="editSections(\'' + safeId + '\')">Sections</button>' +
+                        '<button class="button danger small" onclick="removeTemplate(\'' + safeId + '\')">Delete</button>' +
+                    '</div>' +
                 '</div>';
             });
             container.innerHTML = html;
+            setPicking(!!pickerRequest);
         }
 
         /* ---------------- Conditional sections ---------------- */
@@ -490,9 +512,8 @@
         }
 
         function detectPlaceholders() {
-            var sourceId = document.getElementById('tplSourceId').value.trim();
-            var type = document.getElementById('tplType').value;
-            if (!sourceId) { showAlert('Enter the template document ID first', 'error'); return; }
+            var file = pickedFile;
+            if (!file) { showAlert('Pick the template file first', 'error'); return; }
             var btn = document.getElementById('detectBtn');
             btn.disabled = true;
             btn.textContent = 'Detecting…';
@@ -500,6 +521,7 @@
                 .withSuccessHandler(function(result) {
                     btn.disabled = false;
                     btn.textContent = 'Detect Placeholders';
+                    if (file !== pickedFile) return; // another file was picked meanwhile
                     if (result && result.success) {
                         detectedPlaceholders = result.placeholders || [];
                         var chips = document.getElementById('placeholderChips');
@@ -520,20 +542,21 @@
                     btn.textContent = 'Detect Placeholders';
                     showAlert('Could not read document: ' + err.message, 'error');
                 })
-                .extractPlaceholders(sourceId, type);
+                .extractPlaceholders(file.id, file.type);
         }
 
         function saveTemplate() {
+            var name = document.getElementById('tplName').value.trim();
+            if (!name) { showAlert('Template name is required', 'error'); return; }
+            if (!pickedFile) { showAlert('Pick the template file first', 'error'); return; }
             var config = {
-                name: document.getElementById('tplName').value.trim(),
+                name: name,
                 description: document.getElementById('tplDesc').value.trim(),
-                type: document.getElementById('tplType').value,
-                sourceId: document.getElementById('tplSourceId').value.trim(),
+                type: pickedFile.type,
+                sourceId: pickedFile.id,
                 placeholders: detectedPlaceholders,
                 sections: editingTemplateId ? [] : draftSections
             };
-            if (!config.name) { showAlert('Template name is required', 'error'); return; }
-            if (!config.sourceId) { showAlert('Template document ID is required', 'error'); return; }
             var btn = document.getElementById('saveBtn');
             btn.disabled = true;
             btn.textContent = 'Saving…';
@@ -545,9 +568,7 @@
                         showAlert('Template saved', 'success');
                         document.getElementById('tplName').value = '';
                         document.getElementById('tplDesc').value = '';
-                        document.getElementById('tplSourceId').value = '';
-                        document.getElementById('placeholderResult').style.display = 'none';
-                        detectedPlaceholders = [];
+                        setPickedFile(null);
                         draftSections = [];
                         renderSections();
                         loadTemplates();
@@ -563,8 +584,220 @@
                 .createReportTemplate(config);
         }
 
+        /* ---------------- Template file: Google's file picker ---------------- */
+        // The template file is chosen in Google's file picker, shown inside this dialog (only one
+        // modal dialog can be open). With the drive.file scope Reportify can open only the files
+        // picked here and the files it creates. Each time the picker opens, the page asks the server
+        // for the user's OAuth token, the API key and the app ID (getPickerConfig) and hands them to
+        // the picker only: the token is never shown, logged or stored. Messages are set as text.
+        var PICKER_MIME_TYPES = 'application/vnd.google-apps.document,application/vnd.google-apps.presentation';
+        var TYPE_BY_MIME = {
+            'application/vnd.google-apps.document': 'doc',
+            'application/vnd.google-apps.presentation': 'slides'
+        };
+        var TYPE_LABELS = { doc: 'Google Doc', slides: 'Google Slides' };
+        var PICKER_API_URL = 'https://apis.google.com/js/api.js';
+        // As in Google's Apps Script sample, the picker fills the dialog minus 2 pixels for the border.
+        var dialogSize = {
+            width: Number(document.body.dataset.dialogWidth) || 800,
+            height: Number(document.body.dataset.dialogHeight) || 600
+        };
+
+        function showPickerStatus(message, type) {
+            var box = document.getElementById('pickerStatus');
+            box.className = 'picker-status ' + (type === 'error' ? 'error' : 'info');
+            box.textContent = message || '';
+            box.hidden = !message;
+        }
+
+        /** Keeps one pick at a time: the pick buttons are disabled while a picker is open. */
+        function setPicking(busy) {
+            document.getElementById('pickBtn').disabled = busy;
+            Array.prototype.forEach.call(document.querySelectorAll('.repick-btn'), function(button) {
+                button.disabled = busy;
+            });
+        }
+
+        function endPick() {
+            pickerRequest = null;
+            setPicking(false);
+        }
+
+        /** A problem while picking: shown as text, and the buttons work again so the user can retry. */
+        function pickerFailed(error) {
+            endPick();
+            showPickerStatus(String((error && error.message) || error || 'Something went wrong. Try again.'), 'error');
+        }
+
+        /** Shows the picked file's name and type as text (or that no file is picked). */
+        function setPickedFile(file) {
+            pickedFile = file;
+            detectedPlaceholders = [];
+            document.getElementById('placeholderResult').style.display = 'none';
+            document.getElementById('pickedFile').classList.toggle('empty', !file);
+            document.getElementById('pickedName').textContent = file ? (file.name || 'Untitled file') : 'No file picked yet';
+            var type = document.getElementById('pickedType');
+            type.textContent = file ? TYPE_LABELS[file.type] : '';
+            type.hidden = !file;
+        }
+
+        function pickTemplateFile() {
+            startPick({ purpose: 'new' });
+        }
+
+        function repickTemplate(encodedId) {
+            var id = decodeURIComponent(encodedId);
+            var template = loadedTemplates.filter(function(t) { return t.id === id; })[0];
+            if (!template) { showAlert('That template is no longer loaded. Refresh the list.', 'error'); return; }
+            startPick({ purpose: 'repick', templateId: id, templateName: String(template.name) });
+        }
+
+        function startPick(request) {
+            if (pickerRequest) return;
+            pickerRequest = request;
+            setPicking(true);
+            showPickerStatus(request.purpose === 'repick'
+                ? 'Opening Google\'s file picker for the file of "' + request.templateName + '"…'
+                : 'Opening Google\'s file picker…', 'info');
+            if (pickerLibrary === 'ready') {
+                requestPickerConfig();
+            } else if (pickerLibrary === 'failed') {
+                loadPickerApi();
+            }
+            // While Google's script is still loading, onPickerApiLoad continues the pick.
+        }
+
+        /** Loads Google's api.js again after it failed (the first load is the tag at the end of the page). */
+        function loadPickerApi() {
+            pickerLibrary = 'loading';
+            var script = document.createElement('script');
+            script.src = PICKER_API_URL;
+            script.onload = onApiLoad;
+            script.onerror = onApiLoadError;
+            document.body.appendChild(script);
+        }
+
+        /** api.js has loaded: load the picker library. */
+        function onApiLoad() {
+            try {
+                gapi.load('picker', {
+                    callback: onPickerApiLoad,
+                    onerror: function() { onPickerApiFailed('Google\'s file picker could not be loaded. Try again.'); },
+                    timeout: 20000,
+                    ontimeout: function() { onPickerApiFailed('Google\'s file picker took too long to load. Try again.'); }
+                });
+            } catch (error) {
+                onPickerApiFailed('Google\'s file picker could not be loaded. Try again.');
+            }
+        }
+
+        function onApiLoadError() {
+            onPickerApiFailed('Google\'s file picker could not be loaded. Check your internet connection (and any browser extension that blocks apis.google.com), then try again.');
+        }
+
+        function onPickerApiFailed(message) {
+            pickerLibrary = 'failed';
+            if (pickerRequest) pickerFailed(new Error(message));
+        }
+
+        function onPickerApiLoad() {
+            pickerLibrary = 'ready';
+            if (pickerRequest) requestPickerConfig();
+        }
+
+        /** Gets a fresh token, the API key and the app ID from the server, then shows the picker. */
+        function requestPickerConfig() {
+            google.script.run
+                .withSuccessHandler(showPicker)
+                .withFailureHandler(pickerFailed)
+                .getPickerConfig();
+        }
+
+        function showPicker(config) {
+            if (!pickerRequest) return;
+            if (!config || !config.token || !config.apiKey || !config.appId) {
+                pickerFailed(new Error('Google\'s file picker could not be opened. Try again.'));
+                return;
+            }
+            try {
+                // Google Docs and Slides only, one file; folders are shown to browse but cannot be picked.
+                var view = new google.picker.DocsView(google.picker.ViewId.DOCS)
+                    .setMimeTypes(PICKER_MIME_TYPES)
+                    .setIncludeFolders(true)
+                    .setSelectFolderEnabled(false)
+                    .setMode(google.picker.DocsViewMode.LIST);
+                // As in Google's sample: no navigation pane (one view), no title bar (the dialog has one).
+                new google.picker.PickerBuilder()
+                    .addView(view)
+                    .enableFeature(google.picker.Feature.NAV_HIDDEN)
+                    .hideTitleBar()
+                    .setOAuthToken(config.token)
+                    .setDeveloperKey(config.apiKey)
+                    .setAppId(config.appId)
+                    .setOrigin(google.script.host.origin)
+                    .setSize(dialogSize.width - 2, dialogSize.height - 2)
+                    .setCallback(onPicked)
+                    .build()
+                    .setVisible(true);
+            } catch (error) {
+                pickerFailed(new Error('Google\'s file picker could not be opened. Try again.'));
+                return;
+            }
+            showPickerStatus('Pick a Google Doc or Google Slides file in the picker.', 'info');
+        }
+
+        /** Picker callback: one Google Doc or Slides file, or Cancel, which changes nothing. */
+        function onPicked(data) {
+            var request = pickerRequest;
+            if (!request) return;
+            var action = data[google.picker.Response.ACTION];
+            if (action === google.picker.Action.CANCEL) {
+                endPick();
+                showPickerStatus('', 'info');
+                return;
+            }
+            if (action !== google.picker.Action.PICKED) return;
+            var doc = (data[google.picker.Response.DOCUMENTS] || [])[0];
+            var mimeType = doc ? String(doc[google.picker.Document.MIME_TYPE] || '') : '';
+            var file = {
+                id: doc ? String(doc[google.picker.Document.ID] || '') : '',
+                name: doc ? String(doc[google.picker.Document.NAME] || '') : '',
+                type: Object.prototype.hasOwnProperty.call(TYPE_BY_MIME, mimeType) ? TYPE_BY_MIME[mimeType] : ''
+            };
+            if (!file.id || !file.type) {
+                pickerFailed(new Error('Pick a Google Doc or a Google Slides file.'));
+                return;
+            }
+            if (request.purpose === 'repick') {
+                saveRepickedFile(request, file);
+                return;
+            }
+            endPick();
+            showPickerStatus('', 'info');
+            setPickedFile(file);
+        }
+
+        /** "Pick file again": the server checks the picked file and points the template at it. */
+        function saveRepickedFile(request, file) {
+            showPickerStatus('Checking "' + file.name + '"…', 'info');
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (!result || !result.success) {
+                        pickerFailed(new Error((result && result.error) || 'The template file could not be changed.'));
+                        return;
+                    }
+                    endPick();
+                    showPickerStatus('', 'info');
+                    showAlert('"' + request.templateName + '" now uses the file "' + result.fileName + '".', 'success');
+                    loadTemplates();
+                })
+                .withFailureHandler(pickerFailed)
+                .updateTemplateSource(request.templateId, file.id);
+        }
+
         renderSections();
         loadTemplates();
     </script>
+    <script src="https://apis.google.com/js/api.js" onload="onApiLoad()" onerror="onApiLoadError()"></script>
 </body>
 </html>

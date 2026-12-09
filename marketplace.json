@@ -2,13 +2,13 @@
   "name": "Reportify",
   "tagline": "Merge spreadsheet rows into Google Docs and Slides reports, on demand or on a schedule",
   "shortDescription": "Turn each row of a sheet into a personalised Google Doc or Slides report from a template. Save them in Drive, email them as PDFs, or run on a schedule.",
-  "description": "Reportify merges the rows of a Google Sheet into a Google Docs or Google Slides template. Write placeholders such as {{Client}} and {{Amount}} in the template, point Reportify at your data, and it creates one report per row, saved in a Drive folder of your choice.\n\nValues are inserted as they are displayed in the sheet, so dates, currency and zeros look the same in the report. Reportify tells you which placeholders have no matching column and how many rows were left over when a run is limited by the batch size, and it never changes the template itself.\n\nConditional sections let a report drop a block (a Doc section or a slide) when a range in the spreadsheet is empty, or show a text you choose instead. Reports can be emailed as PDFs to the address in each row, after a confirmation, and rows without a valid address are listed.\n\nA daily, weekly or monthly schedule runs a template on a time-driven trigger in the time zone you choose, and every run is recorded in a Reportify Run Log sheet, including runs that were skipped or failed. A history of recent runs, simple analytics and settings for the default batch size and the Drive folder are included.\n\nEverything stays inside your Google account. Reportify calls no outside service, and email goes through Google.",
+  "description": "Reportify merges the rows of a Google Sheet into a Google Docs or Google Slides template. Write placeholders such as {{Client}} and {{Amount}} in the template, point Reportify at your data, and it creates one report per row, saved in a Drive folder of your choice.\n\nValues are inserted as they are displayed in the sheet, so dates, currency and zeros look the same in the report. Reportify tells you which placeholders have no matching column and how many rows were left over when a run is limited by the batch size, and it never changes the template itself.\n\nConditional sections let a report drop a block (a Doc section or a slide) when a range in the spreadsheet is empty, or show a text you choose instead. Reports can be emailed as PDFs to the address in each row, after a confirmation, and rows without a valid address are listed.\n\nA daily, weekly or monthly schedule runs a template on a time-driven trigger in the time zone you choose, and every run is recorded in a Reportify Run Log sheet, including runs that were skipped or failed. A history of recent runs, simple analytics and settings for the default batch size and the Drive folder are included.\n\nEverything stays inside your Google account. Reportify does not ask for access to your whole Drive: it works only with the template files you pick in Google's file picker and the reports and the folder it creates, and it cannot list or search the rest of your Drive. It uses no service outside Google, and email goes through Google.",
   "category": "Office applications",
   "features": [
     "One Google Doc or Slides report per spreadsheet row, from a template with {{column}} placeholders",
     "Placeholders ignore capitalisation and spacing; Docs body, header and footer are merged",
     "Values appear as displayed in the sheet (dates, currency, zeros); blank rows are skipped",
-    "Template Manager: add a template by ID or link, detect placeholders, define sections, delete",
+    "Template Manager: pick the template file in Google's file picker, detect placeholders, define sections, delete",
     "Conditional sections that drop out (or show your text) when their spreadsheet range is empty",
     "Reports saved in a Drive folder you name; the folder is created once and reused",
     "Optional PDF email to the address in each row, with a confirmation and a list of rows without an address",
@@ -18,7 +18,7 @@
   ],
   "howToUse": [
     "Make a template in Google Docs or Slides and write placeholders such as {{Client}} and {{Amount}} that match the column headers in the first row of your data.",
-    "Open Extensions > Reportify > Template Manager, paste the template's ID or link, click Detect Placeholders, name it and click Save Template.",
+    "Open Extensions > Reportify > Template Manager, click Pick template file and choose the Doc or Slides file in Google's file picker, click Detect Placeholders, name the template and click Save Template.",
     "Open Extensions > Reportify > Open Report Builder, check the data range (empty means the whole sheet) and select the template.",
     "Click Validate Setup to see placeholders without a matching column, then choose the batch size, the Drive folder and email options.",
     "Click Generate Reports; links to the new reports appear in the list.",
@@ -32,19 +32,19 @@
     },
     {
       "scope": "https://www.googleapis.com/auth/script.container.ui",
-      "why": "Shows the Reportify menu, the sidebar and the Template Manager, History and Settings dialogs inside Google Sheets."
+      "why": "Shows the Reportify menu, the sidebar and the Template Manager (with Google's file picker), History and Settings dialogs inside Google Sheets."
     },
     {
       "scope": "https://www.googleapis.com/auth/documents",
-      "why": "Opens the Google Docs template and the copies Reportify makes, and replaces the placeholders in the copies (body, header and footer)."
+      "why": "Opens the Google Docs template the user picked and the copies Reportify makes, and replaces the placeholders in the copies (body, header and footer)."
     },
     {
       "scope": "https://www.googleapis.com/auth/presentations",
-      "why": "Opens the Google Slides template and the copies Reportify makes, and replaces the placeholders in the copies."
+      "why": "Opens the Google Slides template the user picked and the copies Reportify makes, and replaces the placeholders in the copies."
     },
     {
-      "scope": "https://www.googleapis.com/auth/drive",
-      "why": "Copies the template file the user chooses by its ID, creates the reports folder and saves the copies in it, and exports a report to PDF for email. drive.file cannot be used because it only covers files the add-on created, not a template the user selects by ID."
+      "scope": "https://www.googleapis.com/auth/drive.file",
+      "why": "Lets the add-on open only the Google Docs or Slides template files the user picks in Google's file picker in the Template Manager, and the files and folder it creates: it copies the picked template, creates the reports folder and saves the copies in it, and exports a report it created to PDF for email. It cannot list or search the user's Drive. The user's access token is passed to Google's picker in the Template Manager so that the picker can show the user's Drive; it is not stored or logged."
     },
     {
       "scope": "https://www.googleapis.com/auth/script.send_mail",
@@ -57,13 +57,24 @@
   ],
   "dataUse": [
     "Reportify reads the data range the user selects and the ranges of conditional sections in the spreadsheet where it is used.",
-    "It copies the template file in the user's Drive and writes the merged data into the copies, saved in a Drive folder in the user's account.",
-    "Templates, settings and the report history (report names, links and counts, never row data) are stored in the spreadsheet's document properties; the schedule and the reports folder ID are stored in the user's own properties.",
+    "Google's file picker in the Template Manager shows the user's Drive to the user; Reportify receives only the ID, name and type of the file the user picks, checks that file in Drive and stores its ID with the template. It never lists or searches the user's Drive.",
+    "To open the picker, the Template Manager gets the user's access token from Apps Script and passes it only to Google's picker; the token is not stored or logged.",
+    "It copies the picked template file in the user's Drive and writes the merged data into the copies, saved in a Drive folder that Reportify creates in the user's account.",
+    "Templates (including the picked file's ID), settings and the report history (report names, links and counts, never row data) are stored in the spreadsheet's document properties; the schedule and the reports folder ID are stored in the user's own properties.",
     "When the user chooses to email reports, each PDF is sent through Google (MailApp) to the address in its own row; nothing is sent otherwise.",
     "A schedule writes one row per run to a Reportify Run Log sheet in the spreadsheet.",
     "No data leaves Google."
   ],
-  "externalServices": [],
+  "externalServices": [
+    {
+      "host": "apis.google.com",
+      "why": "Google's script loader for the Google Picker, loaded by the Template Manager dialog (Google's own service; the dialog passes it the user's access token so the picker can show the user's Drive)."
+    },
+    {
+      "host": "docs.google.com",
+      "why": "The Google Picker itself, shown by Google inside the Template Manager dialog."
+    }
+  ],
   "keywords": [
     "report generator",
     "mail merge",
@@ -84,15 +95,7 @@
         "eval": "(function () { var ss = SpreadsheetApp.getActiveSpreadsheet(); var sheet = ss.insertSheet('Client data (example)'); sheet.getRange(1, 1, 5, 4).setValues([['Client', 'Amount', 'Email', 'Due date'], ['Acme Ltd (example)', '$1,200', 'billing@acme.example', '2026-12-31'], ['Globex Corp (example)', '$860', 'accounts@globex.example', '2026-12-31'], ['Initech (example)', '$2,450', 'ap@initech.example', '2027-01-15'], ['Umbrella Co (example)', '$310', 'pay@umbrella.example', '2027-01-15']]); sheet.setFrozenRows(1); ss.setActiveSheet(sheet); })()"
       },
       {
-        "fn": "createReportTemplate",
-        "args": [
-          {
-            "name": "Monthly invoice (example)",
-            "description": "Example template: replace with your own Doc",
-            "type": "doc",
-            "sourceId": "example-template-id-0001"
-          }
-        ]
+        "eval": "(function () { var doc = DocumentApp.create('Monthly invoice template (example)'); var result = createReportTemplate({ name: 'Monthly invoice (example)', description: 'Example template: replace with your own Doc', type: 'doc', sourceId: doc.getId() }); if (!result.success) throw new Error(result.error); })()"
       }
     ],
     "sheet": "Client data (example)"

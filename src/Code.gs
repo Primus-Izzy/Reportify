@@ -6,8 +6,17 @@
  * in Google Docs and Google Slides by merging spreadsheet data into templates.
  */
 
+/*
+ * Version 1.2.0 note. Reportify asks only for the drive.file scope: with DriveApp it can open the
+ * template files the user picks in Google's file picker (in the Template Manager) and the files and
+ * folders it creates itself (the report copies and the reports folder), nothing else in Drive. It
+ * never lists or searches Drive. The picker needs two script properties, set once by the publisher:
+ * PICKER_API_KEY and PICKER_APP_ID (see getPickerConfig). A template saved by 1.1.0 from a pasted ID
+ * does not open under drive.file until its file is picked again ("Pick file again").
+ */
+
 // Global constants
-const REPORTIFY_VERSION = '1.1.0';
+const REPORTIFY_VERSION = '1.2.0';
 const MAX_REPORTS_PER_BATCH = 50;
 const PLACEHOLDER_PATTERN = /\{\{([^}]+)\}\}/g;
 const DEFAULT_REPORT_FOLDER = 'Reportify Reports';
@@ -18,6 +27,20 @@ const HISTORY_MAX_CHARS = 8000;
 const HISTORY_RESULTS_PER_RUN = 10;
 const HISTORY_KEY = 'reportify_history';
 const REPORT_FOLDER_IDS_KEY = 'reportify_folder_ids';
+
+// --- Template files, picked with Google's file picker (drive.file) -------
+/** A Drive file ID as Google's file picker returns it; links, names and other text are refused. */
+const TEMPLATE_FILE_ID = /^[A-Za-z0-9_-]{10,}$/;
+/** Saved template IDs: 'template_' and a UUID (a number of milliseconds in the oldest versions). */
+const TEMPLATE_RECORD_ID = /^template_[A-Za-z0-9-]+$/;
+/** The Drive type a template file must have, for each template type. */
+const TEMPLATE_FILE_TYPES = {
+  doc: { mimeType: 'application/vnd.google-apps.document', label: 'Google Doc' },
+  slides: { mimeType: 'application/vnd.google-apps.presentation', label: 'Google Slides presentation' }
+};
+const PICKER_NOT_SET_UP = 'The file picker is not set up yet. The add-on\'s publisher needs to add PICKER_API_KEY and PICKER_APP_ID to the script properties (see PUBLISHING.md).';
+/** The Template Manager dialog. Google's file picker opens inside it, 2 pixels smaller for the border. */
+const TEMPLATE_MANAGER_DIALOG = { width: 800, height: 600 };
 
 // --- Scheduling ---------------------------------------------------------
 // The one top-level function Apps Script calls from the time-driven trigger.
@@ -113,13 +136,17 @@ function openReportBuilder() {
 }
 
 /**
- * Opens the template manager dialog
+ * Opens the template manager dialog. Google's file picker for the template file opens inside this
+ * dialog (only one modal dialog can be open), so the page is told the dialog's size.
  */
 function openTemplateManager() {
   try {
-    const html = HtmlService.createHtmlOutputFromFile('TemplateManager')
-      .setWidth(800)
-      .setHeight(600);
+    const template = HtmlService.createTemplateFromFile('TemplateManager');
+    template.dialogWidth = TEMPLATE_MANAGER_DIALOG.width;
+    template.dialogHeight = TEMPLATE_MANAGER_DIALOG.height;
+    const html = template.evaluate()
+      .setWidth(TEMPLATE_MANAGER_DIALOG.width)
+      .setHeight(TEMPLATE_MANAGER_DIALOG.height);
     SpreadsheetApp.getUi().showModalDialog(html, 'Template Manager');
   } catch (error) {
     console.error('Error opening template manager:', error);
@@ -221,21 +248,59 @@ function getSheetData(rangeNotation, sheetName) {
 }
 
 /**
- * The ID of a Drive file from what the user pasted: the ID itself or a link to the file.
+ * Checks a template file the user picked: a Drive file ID (no link or other text), a file DriveApp
+ * can open, of the template's type, that Docs or Slides can open. With drive.file, DriveApp opens
+ * only the files the user picked and the files Reportify created, and generation copies the file
+ * with DriveApp, so this is exactly the access generation needs. Drive's own error is never shown.
+ * @param {*} fileId the ID the file picker returned
+ * @param {string} type 'doc' or 'slides'
+ * @param {string} pickButton the button that picks the file, named in the messages
+ * @return {{file: Object, error: string}} the opened Drive file, or an error for the user
  */
-function extractFileId_(value) {
-  const text = String(value === null || value === undefined ? '' : value).trim();
-  const fromUrl = /\/d\/([A-Za-z0-9_-]{10,})/.exec(text) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(text);
-  return fromUrl ? fromUrl[1] : text;
+function checkTemplateFile_(fileId, type, pickButton) {
+  if (!Object.prototype.hasOwnProperty.call(TEMPLATE_FILE_TYPES, type)) {
+    return { file: null, error: 'Template type must be "doc" or "slides"' };
+  }
+  const kind = TEMPLATE_FILE_TYPES[type];
+  if (fileId === undefined || fileId === null || fileId === '') {
+    return { file: null, error: 'Pick the template file first: click ' + pickButton + '.' };
+  }
+  if (typeof fileId !== 'string' || !TEMPLATE_FILE_ID.test(fileId)) {
+    return { file: null, error: 'That is not a Google Drive file ID. Reportify can only use template files you pick. Click ' + pickButton + ' and choose the file.' };
+  }
+  let file;
+  try {
+    file = DriveApp.getFileById(fileId);
+  } catch (error) {
+    return {
+      file: null,
+      error: 'Reportify can only use template files you pick. Click ' + pickButton + ' and choose it. ' +
+        'If this keeps happening with a file you picked, the add-on\'s publisher needs to check the PICKER_APP_ID script property (see PUBLISHING.md).'
+    };
+  }
+  const name = String(file.getName());
+  if (String(file.getMimeType()) !== kind.mimeType) {
+    return { file: null, error: '"' + name + '" is not a ' + kind.label + '. Pick a ' + kind.label + ' as the template file.' };
+  }
+  try {
+    if (type === 'doc') {
+      DocumentApp.openById(fileId);
+    } else {
+      SlidesApp.openById(fileId);
+    }
+  } catch (error) {
+    return { file: null, error: 'Cannot open "' + name + '" as a ' + kind.label + '. Check that you can open the file, then pick it again.' };
+  }
+  return { file: file, error: '' };
 }
 
 /**
- * Creates a new report template configuration
+ * Creates a new report template configuration. The template file must be one the user picked in
+ * the Template Manager (its Drive file ID); a pasted link or ID is refused.
  */
 function createReportTemplate(templateConfig) {
   try {
     const config = Object.assign({}, templateConfig || {});
-    config.sourceId = extractFileId_(config.sourceId);
 
     // Validate template configuration
     const validation = validateTemplateConfig(config);
@@ -281,7 +346,7 @@ function createReportTemplate(templateConfig) {
  * Validates template configuration
  */
 function validateTemplateConfig(config) {
-  if (!config.name || String(config.name).trim() === '') {
+  if (!config || !config.name || String(config.name).trim() === '') {
     return { isValid: false, error: 'Template name is required' };
   }
   
@@ -289,23 +354,10 @@ function validateTemplateConfig(config) {
     return { isValid: false, error: 'Template type must be "doc" or "slides"' };
   }
   
-  if (!config.sourceId || String(config.sourceId).trim() === '') {
-    return { isValid: false, error: 'Template source ID is required' };
-  }
-  
-  // Validate that the source document exists and is accessible
-  try {
-    if (config.type === 'doc') {
-      DocumentApp.openById(config.sourceId);
-    } else if (config.type === 'slides') {
-      SlidesApp.openById(config.sourceId);
-    }
-  } catch (error) {
-    return {
-      isValid: false,
-      error: 'Cannot open this ' + (config.type === 'doc' ? 'Google Doc' : 'Google Slides presentation') +
-        '. Check the ID (or link), the template type, and that you can open the file.'
-    };
+  // The file must be a picked file of the template's type that Reportify can open and copy.
+  const check = checkTemplateFile_(config.sourceId, config.type, 'Pick template file');
+  if (check.error) {
+    return { isValid: false, error: check.error };
   }
   
   return { isValid: true };
@@ -441,6 +493,61 @@ function deleteReportTemplate(templateId) {
 }
 
 /**
+ * Points a saved template at a file the user picked again ("Pick file again" in the Template
+ * Manager). A template saved by 1.1.0 holds a pasted ID that drive.file does not open; picking the
+ * file gives Reportify access to it. The file is checked as for a new template (a Drive file ID that
+ * DriveApp opens, of the template's own type) before anything is saved, and the template is then
+ * updated under the document lock.
+ * @param {string} templateId the saved template
+ * @param {string} fileId the Drive file ID the file picker returned
+ * @return {{success: boolean, fileName: string, template: Object, error: string}}
+ */
+function updateTemplateSource(templateId, fileId) {
+  try {
+    const notFound = 'Template not found. It may have been deleted: click Refresh.';
+    const template = typeof templateId === 'string' && TEMPLATE_RECORD_ID.test(templateId)
+      ? getReportTemplate(templateId)
+      : null;
+    if (!template) {
+      throw new Error(notFound);
+    }
+    const check = checkTemplateFile_(fileId, template.type, '"Pick file again"');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    const detected = extractPlaceholders(fileId, template.type);
+    const updated = withDocumentLock_(function () {
+      const current = getReportTemplate(templateId);
+      if (!current) throw new Error(notFound);
+      current.sourceId = fileId;
+      current.placeholders = detected.success ? detected.placeholders : [];
+      PropertiesService.getDocumentProperties()
+        .setProperty(`reportify_template_${templateId}`, JSON.stringify(current));
+      return current;
+    });
+    return { success: true, fileName: String(check.file.getName()), template: updated };
+  } catch (error) {
+    console.error('Error changing the template file:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * What Google's file picker in the Template Manager needs: the user's OAuth token (so the picker
+ * opens without asking again), the publisher's API key (restricted to the Google Picker API) and the
+ * Cloud project number, the app ID that receives access to the picked file. The token is only
+ * returned to the dialog; it is never logged or stored.
+ * @return {{token: string, apiKey: string, appId: string}}
+ */
+function getPickerConfig() {
+  const properties = PropertiesService.getScriptProperties();
+  const apiKey = String(properties.getProperty('PICKER_API_KEY') || '').trim();
+  const appId = String(properties.getProperty('PICKER_APP_ID') || '').trim();
+  if (!apiKey || !appId) throw new Error(PICKER_NOT_SET_UP);
+  return { token: ScriptApp.getOAuthToken(), apiKey: apiKey, appId: appId };
+}
+
+/**
  * Text of every Slides shape and table cell on a slide (placeholders can sit in tables too).
  */
 function slideTextParts_(slide) {
@@ -468,11 +575,14 @@ function slideTextParts_(slide) {
 
 /**
  * Extracts placeholders from a template document. The first argument is the
- * template file's ID (or a link to it).
+ * template file's Drive file ID, as the file picker returns it.
  */
 function extractPlaceholders(templateId, templateType) {
   try {
-    const fileId = extractFileId_(templateId);
+    const fileId = typeof templateId === 'string' ? templateId : '';
+    if (!TEMPLATE_FILE_ID.test(fileId)) {
+      throw new Error('That is not a Google Drive file ID. Click Pick template file and choose the template.');
+    }
     let content = '';
     
     if (templateType === 'doc') {
@@ -524,6 +634,29 @@ function extractPlaceholders(templateId, templateType) {
   }
 }
 
+/**
+ * Validate Setup in the sidebar: the placeholders of a saved template, once Reportify can open its
+ * file the way Generate Reports does. Docs and Slides can read any file the user can, but with
+ * drive.file DriveApp (which copies the template) opens only files the user picked, so without
+ * this check a template saved by 1.1.0 would pass Validate Setup and then fail in Generate Reports.
+ * @param {string} templateId the saved template's ID
+ * @return {{success: boolean, placeholders: string[]}|{success: boolean, error: string}}
+ */
+function getTemplatePlaceholders(templateId) {
+  try {
+    const template = typeof templateId === 'string' && TEMPLATE_RECORD_ID.test(templateId)
+      ? getReportTemplate(templateId)
+      : null;
+    if (!template) {
+      throw new Error('Template not found. It may have been deleted: choose another template.');
+    }
+    openTemplateSource_(template);
+    return extractPlaceholders(template.sourceId, template.type);
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+}
+
 /** Escapes text for use inside a regular expression. */
 function escapeRegExp_(text) {
   return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -569,7 +702,10 @@ function generateReports(templateId, dataRange, options) {
     if (!template) {
       throw new Error('Template not found. It may have been deleted: choose another template.');
     }
-    
+    // Opened before anything is created, so a template file Reportify cannot open (one saved by
+    // 1.1.0 from a pasted ID, or deleted) creates no folder and no copy.
+    const sourceFile = openTemplateSource_(template);
+
     const sheetData = readReportData_(dataRange, options.sheetName || null);
     const headers = sheetData.headers;
     const data = sheetData.rows;
@@ -594,7 +730,8 @@ function generateReports(templateId, dataRange, options) {
     const sectionNotes = [];
     const context = {
       stamp: Utilities.formatDate(new Date(), spreadsheetTimeZone_(), 'yyyy-MM-dd HHmm'),
-      folder: options.saveToFolder ? getReportFolder_(userSettings.reportFolder) : null
+      folder: options.saveToFolder ? getReportFolder_(userSettings.reportFolder) : null,
+      sourceFile: sourceFile
     };
     let processed = 0;
     let timedOut = false;
@@ -697,6 +834,23 @@ function generateReports(templateId, dataRange, options) {
 }
 
 /**
+ * The template's file, opened with DriveApp as generation needs it. With drive.file this works for
+ * a file the user picked. A template saved by 1.1.0 from a pasted ID (or whose file was deleted)
+ * gets a plain message that names the template and says how to fix it; Drive's error is not shown.
+ */
+function openTemplateSource_(template) {
+  const fileId = template.sourceId;
+  if (typeof fileId === 'string' && TEMPLATE_FILE_ID.test(fileId)) {
+    try {
+      return DriveApp.getFileById(fileId);
+    } catch (error) {
+      // not picked (drive.file), or deleted: explained below
+    }
+  }
+  throw new Error('Reportify cannot open the template file of "' + template.name + '". Open Template Manager and click "Pick file again" for this template.');
+}
+
+/**
  * Placeholders the template uses that no data column provides (compared without regard to case).
  */
 function unmatchedPlaceholders_(template, headers) {
@@ -778,7 +932,7 @@ function generateSingleReport(template, dataMap, index, resolvedSections, contex
     let reportId;
     const kind = template.type === 'doc' ? 'Report' : 'Presentation';
     const reportName = `${template.name} - ${kind} ${index}` + (run.stamp ? ` (${run.stamp})` : '');
-    const sourceFile = DriveApp.getFileById(template.sourceId);
+    const sourceFile = run.sourceFile || DriveApp.getFileById(template.sourceId);
     const copiedFile = run.folder ? sourceFile.makeCopy(reportName, run.folder) : sourceFile.makeCopy(reportName);
 
     if (template.type === 'doc') {
@@ -2276,7 +2430,9 @@ function showAbout() {
     '• Scheduled runs on Apps Script time-driven triggers,\n' +
     '  logged to the "' + RUN_LOG_SHEET_NAME + '" sheet\n' +
     '• Conditional sections that drop out when their data is empty\n' +
-    '• Usage analytics and generation history',
+    '• Usage analytics and generation history\n\n' +
+    'Google Drive: Reportify works only with the template files you pick in the Template Manager ' +
+    'and the reports and the folder it creates. It cannot list or search the rest of your Drive.',
     ui.ButtonSet.OK
   );
 }
