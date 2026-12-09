@@ -57,6 +57,7 @@ All run with the final `src/` as `layout/Reportify`: `wiring`, `smoke`, `ux`, `x
 - The mock does not copy the content of a file on `makeCopy`; the fakes clone the template content on copy.
 - `Utilities.formatDate` in the mock accepts an unknown time zone name; the code validates the name format itself and the test uses an obviously invalid name.
 - The mock returns empty PDF blobs; the tests check that one PDF is attached per mail, not its contents.
+- The mock holds a single spreadsheet, so the cross-spreadsheet test marks its other trigger as belonging to another spreadsheet. As in an add-on, the mock's `ScriptApp.getUserTriggers(spreadsheet)` returns only the triggers made in that spreadsheet, while `getProjectTriggers()` returns them all; manual check 7 confirms the real behaviour.
 
 ## Known limitations
 
@@ -74,7 +75,7 @@ All run with the final `src/` as `layout/Reportify`: `wiring`, `smoke`, `ux`, `x
 4. Set the spreadsheet locale and time zone to a different region than the script's; check the dates in the report and the times in History and the run log use the spreadsheet zone.
 5. Generate more than the batch size: the message names the rows left over. Rename the folder in Settings: a new folder is used next time; the old one stays.
 6. Email: with two rows (your own two addresses), tick Email reports and confirm; both arrive with a PDF. A row with no address is listed, not sent.
-7. Schedule: save a daily schedule for the next hour; Extensions > Apps Script > Triggers shows exactly one trigger for `runScheduledReportify`. Save again: still one. After the hour a row appears in Reportify Run Log. Disable: the trigger is gone. Have a second Google account install the add-on in the same file and confirm it gets its own trigger.
+7. Schedule: save a daily schedule for the next hour; Extensions > Apps Script > Triggers shows exactly one trigger for `runScheduledReportify`. Save again: still one. After the hour a row appears in Reportify Run Log. Disable: the trigger is gone. Then save a schedule in a second spreadsheet and disable the one in the first: the second spreadsheet's schedule is still listed and still runs. Have a second Google account install the add-on in the same file and confirm it gets its own trigger.
 8. Conditional section: a section tied to an empty range disappears from the Doc; with rows it stays. Check the paragraph spacing around it.
 9. A cell value starting with `=` in the data appears in the report as text; the run log shows an error text starting with `=` as text.
 10. Save a schedule with an unusual zone from the list (for example Asia/Kolkata): it is accepted and the trigger shows it.
